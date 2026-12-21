@@ -5,27 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#1e3a5f">
-<title>ระบบแบบทดสอบออนไลน์</title>
+<meta name="theme-color" content="#0b8f52">
+<title>TechSwap | ระบบแบบทดสอบออนไลน์</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
-  --pri:#1d5fa8;--pri-l:#dbeafe;--pri-m:#93c5fd;
-  --acc:#8b1a1a;--bg:#eef4fb;--card:#fff;--navy:#1e3a5f;
-  --sky:#bfdbfe;--muted:#64748b;--border:#bfdbfe;
+  --pri:#0b8f52;--pri-l:#e1f6ea;--pri-m:#8fd9b5;
+  --acc:#b42318;--bg:#f4f7f5;--card:#fff;--navy:#2f2f2f;
+  --sky:#cfe9db;--muted:#64748b;--border:#cfe9db;
   --green:#166534;--green-bg:#dcfce7;--red:#991b1b;--red-bg:#fee2e2;--text:#1e293b;
   --gold:#92400e;--gold-bg:#fef3c7;
 }
 @media print{ @page{size:A4;margin:12mm;} body *{visibility:hidden!important;} #print-report-root,#print-report-root *{visibility:visible!important;} #print-report-root{display:block!important;position:absolute!important;left:0;top:0;width:100%;padding:8mm;background:#fff!important;color:#111!important;font-family:'Sarabun',sans-serif!important;} #print-report-root h1{font-size:22px;margin:0 0 5px;} #print-report-root h2{font-size:16px;margin:18px 0 8px;} #print-report-root p{margin:4px 0;} #print-report-root table{width:100%;border-collapse:collapse;font-size:11px;} #print-report-root th,#print-report-root td{border:1px solid #aaa;padding:6px;text-align:left;} #print-report-root th{background:#eaf0f7!important;color:#111!important;} }
 body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-tap-highlight-color:transparent;}
-body.dark-mode{--bg:#0b1220;--card:#111c2e;--navy:#dbeafe;--muted:#9aabc2;--border:#263850;--text:#e5edf8;--pri-l:#172b45;--pri-m:#5684bc;--green-bg:#123326;--red-bg:#3b1e27;--gold-bg:#3a2d18;}
+body.dark-mode{--bg:#101312;--card:#1a1f1d;--navy:#e1f6ea;--muted:#9aabc2;--border:#2b3531;--text:#e5edf8;--pri-l:#0e2a1c;--pri-m:#46b37d;--green-bg:#123326;--red-bg:#3b1e27;--gold-bg:#3a2d18;}
 body.dark-mode .card,body.dark-mode .stat-card,body.dark-mode .analysis-ov-card,body.dark-mode .m-card,body.dark-mode .db-m-card,body.dark-mode .emp-m-card,body.dark-mode .cert-m-card{background:var(--card);border-color:var(--border);color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.22);}
-body.dark-mode .inp,body.dark-mode input,body.dark-mode select,body.dark-mode textarea,body.dark-mode .choice,body.dark-mode .ans-btn{background:#0b1422;color:var(--text);border-color:var(--border);}
-body.dark-mode .tbl th{background:#1a2940;color:#e5edf8;}body.dark-mode .tbl td{border-color:var(--border);color:var(--text);}body.dark-mode .tbl tr:hover td{background:#17243a;}
-body.dark-mode .hbar-track,body.dark-mode .prog-wrap,body.dark-mode .q-num,body.dark-mode .dash-chip{background:#0b1422;border-color:var(--border);color:var(--text);}
-body.dark-mode .dash-chip.active{background:var(--pri);color:#fff;}body.dark-mode .dash-chip.chip-all.active{background:#263850;}
-body.dark-mode .btn-ghost{background:#1a2940;color:#e5edf8;border:1px solid var(--border);}
+body.dark-mode .inp,body.dark-mode input,body.dark-mode select,body.dark-mode textarea,body.dark-mode .choice,body.dark-mode .ans-btn{background:#101312;color:var(--text);border-color:var(--border);}
+body.dark-mode .tbl th{background:#232927;color:#e5edf8;}body.dark-mode .tbl td{border-color:var(--border);color:var(--text);}body.dark-mode .tbl tr:hover td{background:#1f2623;}
+body.dark-mode .hbar-track,body.dark-mode .prog-wrap,body.dark-mode .q-num,body.dark-mode .dash-chip{background:#101312;border-color:var(--border);color:var(--text);}
+body.dark-mode .dash-chip.active{background:var(--pri);color:#fff;}body.dark-mode .dash-chip.chip-all.active{background:#2b3531;}
+body.dark-mode .btn-ghost{background:#232927;color:#e5edf8;border:1px solid var(--border);}
 body.dark-mode #page-dashboard .page-sub{color:#9aabc2;}
 ::-webkit-scrollbar{width:6px;height:6px;}::-webkit-scrollbar-thumb{background:var(--pri-m);border-radius:3px;}
 input,select,textarea{font-family:inherit;font-size:16px;} /* 16px ป้องกัน iOS zoom เมื่อ focus */
@@ -35,7 +37,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .hidden{display:none!important;}
 
 /* REGISTER PAGE */
-#register-page{position:fixed;inset:0;z-index:8999;background:linear-gradient(135deg,#1e3a5f 0%,var(--pri) 60%,#3b82f6 100%);display:flex;align-items:center;justify-content:center;}
+#register-page{position:fixed;inset:0;z-index:8999;background:linear-gradient(135deg,#2f2f2f 0%,var(--pri) 60%,#12b76a 100%);display:flex;align-items:center;justify-content:center;}
 .register-box{background:rgba(255,255,255,.97);border-radius:20px;padding:38px 38px 32px;width:440px;box-shadow:0 30px 80px rgba(0,0,0,.22);max-height:96vh;overflow-y:auto;}
 .register-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;}
 .reg-step-bar{display:flex;align-items:center;gap:0;margin-bottom:26px;justify-content:center;}
@@ -53,15 +55,15 @@ a{-webkit-tap-highlight-color:transparent;}
 .pw-strength-label{font-size:11px;margin-top:3px;font-weight:600;}
 
 /* LOGIN */
-#login-page{position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#1e3a5f 0%,var(--pri) 60%,#3b82f6 100%);display:flex;align-items:center;justify-content:center;}
+#login-page{position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#2f2f2f 0%,var(--pri) 60%,#12b76a 100%);display:flex;align-items:center;justify-content:center;}
 .login-box{background:rgba(255,255,255,.97);border-radius:20px;padding:46px 38px;width:400px;box-shadow:0 30px 80px rgba(0,0,0,.22);}
 .login-logo{text-align:center;margin-bottom:30px;}
-.login-icon{width:62px;height:62px;background:linear-gradient(135deg,var(--pri),#3b82f6);border-radius:15px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:26px;}
+.login-icon{width:62px;height:62px;background:linear-gradient(135deg,var(--pri),#12b76a);border-radius:15px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:26px;}
 .login-title{font-size:20px;font-weight:800;color:var(--navy);}
 .login-subtitle{font-size:12px;color:var(--muted);margin-top:3px;}
 
 /* WELCOME */
-#welcome-screen{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#1e3a5f,var(--pri),#3b82f6);display:flex;align-items:center;justify-content:center;animation:fadeInW .4s;}
+#welcome-screen{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#2f2f2f,var(--pri),#12b76a);display:flex;align-items:center;justify-content:center;animation:fadeInW .4s;}
 @keyframes fadeInW{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
 .welcome-content{text-align:center;color:#fff;}
 .welcome-emoji{font-size:70px;margin-bottom:14px;animation:bounce 1s infinite;}
@@ -80,7 +82,7 @@ a{-webkit-tap-highlight-color:transparent;}
 /* Sidebar */
 #sidebar{
   width:240px;min-height:100vh;position:fixed;top:0;left:0;z-index:200;
-  background:linear-gradient(180deg,#1e3a5f,#152a45);
+  background:linear-gradient(180deg,#2f2f2f,#1f2221);
   display:flex;flex-direction:column;
   box-shadow:4px 0 20px rgba(0,0,0,.18);
   transition:transform .3s cubic-bezier(.4,0,.2,1), width .3s;
@@ -117,7 +119,7 @@ a{-webkit-tap-highlight-color:transparent;}
   display:none;
   position:fixed;top:14px;left:14px;z-index:300;
   width:42px;height:42px;border-radius:12px;
-  background:linear-gradient(135deg,#1e3a5f,var(--pri));
+  background:linear-gradient(135deg,#2f2f2f,var(--pri));
   color:#fff;border:none;font-size:20px;cursor:pointer;
   box-shadow:0 4px 14px rgba(0,0,0,.25);
   align-items:center;justify-content:center;
@@ -139,22 +141,22 @@ a{-webkit-tap-highlight-color:transparent;}
 .nav-list{padding:12px 0;flex:1;overflow-y:auto;}
 .nav-item{display:flex;align-items:center;gap:10px;padding:11px 20px;cursor:pointer;border-radius:8px;margin:2px 10px;color:rgba(255,255,255,.6);font-size:13.5px;transition:all .2s;}
 .nav-item:hover{background:rgba(255,255,255,.07);color:#fff;}
-.nav-item.active{background:linear-gradient(90deg,var(--pri),#3b82f6);color:#fff;font-weight:700;}
+.nav-item.active{background:linear-gradient(90deg,var(--pri),#12b76a);color:#fff;font-weight:700;}
 .nav-divider{height:1px;background:rgba(255,255,255,.08);margin:8px 20px;}
 .sidebar-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.09);}
 .sf-label{font-size:11px;color:rgba(255,255,255,.4);margin-bottom:4px;}.sf-name{color:#fff;font-size:13px;font-weight:700;}.sf-branch{color:var(--pri-m);font-size:11px;margin-top:2px;}
 #btn-logout{margin-top:10px;width:100%;padding:7px;border-radius:7px;border:none;background:rgba(255,255,255,.09);color:rgba(255,255,255,.65);font-size:12px;}
 
 /* CARDS */
-.card{background:var(--card);border-radius:14px;padding:22px;box-shadow:0 2px 12px rgba(37,99,168,.07);border:1px solid var(--border);}
-.stat-card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 2px 12px rgba(37,99,168,.07);border:1px solid var(--border);}
+.card{background:var(--card);border-radius:14px;padding:22px;box-shadow:0 2px 12px rgba(6,118,71,.07);border:1px solid var(--border);}
+.stat-card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 2px 12px rgba(6,118,71,.07);border:1px solid var(--border);}
 .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px;}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:22px;}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;}
 
 /* BUTTONS */
 .btn{padding:9px 20px;border-radius:8px;border:none;font-size:13.5px;font-weight:700;color:#fff;min-height:42px;touch-action:manipulation;}
-.btn-primary{background:linear-gradient(135deg,var(--pri),#3b82f6);box-shadow:0 2px 8px rgba(37,99,168,.25);}
+.btn-primary{background:linear-gradient(135deg,var(--pri),#12b76a);box-shadow:0 2px 8px rgba(6,118,71,.25);}
 .btn-danger{background:linear-gradient(135deg,var(--acc),#dc2626);}
 .btn-success{background:linear-gradient(135deg,#166534,#16a34a);}
 .btn-warn{background:linear-gradient(135deg,#92400e,#d97706);color:#fff;}
@@ -165,14 +167,14 @@ a{-webkit-tap-highlight-color:transparent;}
 
 /* INPUTS */
 .inp{width:100%;padding:11px 14px;border-radius:8px;border:1.5px solid var(--border);font-size:16px;color:var(--text);outline:none;background:#fff;min-height:46px;}
-.inp:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(29,95,168,.12);}
+.inp:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(6,118,71,.12);}
 .lbl{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:6px;display:block;}.fg{margin-bottom:14px;}
 
 /* TABLE */
 .tbl{width:100%;border-collapse:collapse;font-size:13px;}
 .tbl th{padding:10px 13px;text-align:left;color:var(--navy);font-weight:700;background:var(--bg);}
 .tbl td{padding:10px 13px;border-bottom:1px solid var(--border);}
-.tbl tr:hover td{background:#f8fafc;}
+.tbl tr:hover td{background:var(--bg);}
 
 /* BADGES */
 .badge{display:inline-block;padding:3px 11px;border-radius:20px;font-size:11.5px;font-weight:700;}
@@ -206,7 +208,7 @@ a{-webkit-tap-highlight-color:transparent;}
 
 /* PROGRESS */
 .prog-wrap{height:7px;background:var(--bg);border-radius:4px;overflow:hidden;}
-.prog-bar{height:100%;background:linear-gradient(90deg,var(--pri),#3b82f6);border-radius:4px;transition:width .4s;}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--pri),#12b76a);border-radius:4px;transition:width .4s;}
 
 /* QUESTION PALETTE */
 .q-palette{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px;}
@@ -226,8 +228,8 @@ a{-webkit-tap-highlight-color:transparent;}
 /* TOPIC SELECTION CARDS */
 .topic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;margin-top:20px;}
 .topic-card{background:var(--card);border-radius:16px;padding:24px;border:2px solid var(--border);cursor:pointer;transition:all .25s;position:relative;overflow:hidden;}
-.topic-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--pri),#3b82f6);}
-.topic-card:hover:not(.topic-passed){border-color:var(--pri-m);box-shadow:0 8px 28px rgba(37,99,168,.18);transform:translateY(-3px);}
+.topic-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--pri),#12b76a);}
+.topic-card:hover:not(.topic-passed){border-color:var(--pri-m);box-shadow:0 8px 28px rgba(6,118,71,.18);transform:translateY(-3px);}
 .topic-card.topic-passed{border-color:#059669;cursor:not-allowed;background:linear-gradient(135deg,#f0fdf4,#fff);}
 .topic-card.topic-passed::before{background:linear-gradient(90deg,#059669,#16a34a);}
 .topic-card.topic-limit-reached{border-color:#dc2626;cursor:not-allowed;background:linear-gradient(135deg,#fff1f2,#fff);opacity:.85;}
@@ -274,8 +276,8 @@ a{-webkit-tap-highlight-color:transparent;}
 
 /* QUESTION CARDS (admin view) */
 .q-card{background:var(--card);border-radius:12px;border:1px solid var(--border);overflow:hidden;}
-.q-card:hover{box-shadow:0 4px 18px rgba(37,99,168,.13);}
-.q-card-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--border);background:linear-gradient(90deg,var(--pri-l),#fff);}
+.q-card:hover{box-shadow:0 4px 18px rgba(6,118,71,.13);}
+.q-card-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--border);background:linear-gradient(90deg,var(--pri-l),var(--card));}
 .q-num-badge{min-width:30px;height:30px;border-radius:8px;background:var(--pri);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .q-question-text{font-size:13.5px;font-weight:700;color:var(--navy);line-height:1.5;flex:1;}
 .q-card-body{padding:14px 18px;}
@@ -284,7 +286,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .q-opt.correct{border-color:#059669;background:var(--green-bg);font-weight:700;color:var(--green);}
 .q-opt-num{width:22px;height:22px;border-radius:50%;background:var(--bg);color:var(--muted);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .q-opt.correct .q-opt-num{background:#059669;color:#fff;}
-.q-card-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid var(--border);background:#fafcff;}
+.q-card-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid var(--border);background:var(--bg);}
 .q-video-tag{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11.5px;font-weight:600;background:#fee2e2;color:#b91c1c;}
 .q-video-tag.has{background:#dcfce7;color:#166534;}
 .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;}
@@ -296,7 +298,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .topic-group{margin-bottom:28px;}
 
 /* CERT CARD */
-.cert-card{background:var(--card);border-radius:14px;border:2px solid var(--gold-bg);padding:20px;box-shadow:0 2px 12px rgba(146,64,14,.08);display:flex;gap:16px;align-items:flex-start;}
+.cert-card{background:var(--card);border-radius:14px;border:2px solid var(--gold-bg);padding:20px;box-shadow:0 2px 12px rgba(6,118,71,.08);display:flex;gap:16px;align-items:flex-start;}
 .cert-icon{width:52px;height:52px;background:linear-gradient(135deg,#92400e,#f59e0b);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
 .cert-info{flex:1;}
 .cert-name{font-size:15px;font-weight:800;color:var(--navy);margin-bottom:3px;}
@@ -314,12 +316,12 @@ a{-webkit-tap-highlight-color:transparent;}
 .ans-log-table tr.wrong   td{background:#fff1f2;}
 
 /* ★ ANALYSIS CARDS */
-.analysis-topic-block{background:var(--card);border-radius:16px;border:1px solid var(--border);overflow:hidden;margin-bottom:24px;box-shadow:0 2px 10px rgba(37,99,168,.06);}
+.analysis-topic-block{background:var(--card);border-radius:16px;border:1px solid var(--border);overflow:hidden;margin-bottom:24px;box-shadow:0 2px 10px rgba(6,118,71,.06);}
 .analysis-topic-header{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
 .analysis-topic-title{font-size:16px;font-weight:800;color:var(--navy);}
 .analysis-topic-meta{font-size:12px;color:var(--muted);margin-top:3px;}
 .analysis-q-row{display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--border);flex-wrap:wrap;}
-.analysis-q-row:nth-child(even){background:#fafcff;}
+.analysis-q-row:nth-child(even){background:var(--bg);}
 .analysis-q-num{width:28px;height:28px;border-radius:8px;background:var(--bg);color:var(--muted);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .analysis-q-text{flex:1;font-size:13px;color:var(--navy);line-height:1.5;min-width:200px;}
 .analysis-q-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
@@ -353,7 +355,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .limit-topic-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;background:var(--bg);margin-bottom:8px;flex-wrap:wrap;}
 .limit-topic-name{flex:1;min-width:160px;font-size:13.5px;font-weight:700;color:var(--navy);}
 .limit-input-wrap{display:flex;align-items:center;gap:8px;}
-.limit-badge-unlimited{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;background:#dbeafe;color:#1d4ed8;}
+.limit-badge-unlimited{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;background:#e1f6ea;color:#0b7a4b;}
 .limit-badge-set{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;background:#dcfce7;color:#166534;}
 
 /* topic card attempt counter */
@@ -365,7 +367,7 @@ a{-webkit-tap-highlight-color:transparent;}
    ★ MOBILE CARD COMPONENTS — ใช้แทน table บนมือถือ
    ============================================================ */
 .m-card-list{display:flex;flex-direction:column;gap:10px;}
-.m-card{background:var(--card);border-radius:12px;padding:14px 16px;border:1px solid var(--border);box-shadow:0 1px 6px rgba(37,99,168,.06);}
+.m-card{background:var(--card);border-radius:12px;padding:14px 16px;border:1px solid var(--border);box-shadow:0 1px 6px rgba(6,118,71,.06);}
 .m-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;}
 .m-card-title{font-size:14px;font-weight:800;color:var(--navy);flex:1;}
 .m-card-row{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-bottom:4px;flex-wrap:wrap;}
@@ -389,7 +391,7 @@ a{-webkit-tap-highlight-color:transparent;}
 /* ============================================================
    ★ DATABASE MOBILE
    ============================================================ */
-.db-m-card{background:var(--card);border-radius:12px;padding:14px;border:1px solid var(--border);margin-bottom:10px;box-shadow:0 1px 6px rgba(37,99,168,.06);}
+.db-m-card{background:var(--card);border-radius:12px;padding:14px;border:1px solid var(--border);margin-bottom:10px;box-shadow:0 1px 6px rgba(6,118,71,.06);}
 .db-m-name{font-size:15px;font-weight:800;color:var(--navy);}
 .db-m-meta{font-size:12px;color:var(--muted);margin:2px 0;}
 .db-m-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;}
@@ -432,7 +434,7 @@ a{-webkit-tap-highlight-color:transparent;}
 #bottom-nav{
   display:none;
   position:fixed;bottom:0;left:0;right:0;z-index:150;
-  background:linear-gradient(180deg,#1e3a5f,#152a45);
+  background:linear-gradient(180deg,#2f2f2f,#1f2221);
   box-shadow:0 -2px 16px rgba(0,0,0,.22);
   padding:0;
   safe-area-inset-bottom:env(safe-area-inset-bottom);
@@ -608,7 +610,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .toast-success{background:linear-gradient(135deg,#059669,#16a34a);color:#fff;}
 .toast-error  {background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;}
 .toast-warn   {background:linear-gradient(135deg,#92400e,#d97706);color:#fff;}
-.toast-info   {background:linear-gradient(135deg,var(--pri),#3b82f6);color:#fff;}
+.toast-info   {background:linear-gradient(135deg,var(--pri),#12b76a);color:#fff;}
 .toast-icon{font-size:22px;flex-shrink:0;}
 .toast-body{flex:1;}
 .toast-title{font-size:14px;font-weight:800;}
@@ -625,7 +627,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .brand-Xiaomi{background:#ff6900;color:#fff;}
 .brand-Infinix{background:#00c3ff;color:#fff;}
 .brand-Techno{background:#00b894;color:#fff;}
-.brand-ALL{background:linear-gradient(135deg,var(--pri),#3b82f6);color:#fff;}
+.brand-ALL{background:linear-gradient(135deg,var(--pri),#12b76a);color:#fff;}
 .brand-none{background:#e2e8f0;color:var(--muted);}
 
 /* brand selector grid */
@@ -644,6 +646,162 @@ a{-webkit-tap-highlight-color:transparent;}
 .violation-title{font-size:22px;font-weight:900;color:#991b1b;margin-bottom:8px;}
 .violation-reason{font-size:13.5px;color:#64748b;margin-bottom:22px;line-height:1.6;}
 .violation-count{display:inline-block;padding:6px 18px;border-radius:20px;background:#fee2e2;color:#991b1b;font-size:13px;font-weight:700;margin-bottom:24px;}
+
+/* ============================================================
+   ★ TECHSWAP BRAND
+   ============================================================ */
+.ts-logo{display:inline-flex;align-items:center;gap:12px;}
+.ts-logo svg{display:block;flex-shrink:0;}
+.ts-word{font-family:'Montserrat','Sarabun',sans-serif;font-weight:800;letter-spacing:-.015em;color:#3b3b3b;line-height:1;}
+.login-logo .ts-logo{justify-content:center;margin-bottom:16px;}
+.login-logo .ts-word{font-size:34px;}
+.login-title{font-size:16px;}
+#sidebar .ts-logo{gap:10px;margin-bottom:6px;}
+#sidebar .ts-word{color:#fff;font-size:18px;}
+#sidebar .logo-sub{color:#8fd9b5;}
+#sidebar.collapsed .ts-word{display:none;}
+#sidebar.collapsed .ts-logo{justify-content:center;}
+#login-page{background:radial-gradient(1200px 600px at 15% 10%,rgba(18,183,106,.28),transparent 60%),radial-gradient(900px 500px at 90% 90%,rgba(18,183,106,.18),transparent 60%),linear-gradient(135deg,#2f2f2f 0%,#232323 55%,#1b1f1d 100%);}
+#welcome-screen{background:linear-gradient(135deg,#2f2f2f,var(--pri),#12b76a);}
+#sidebar,#bottom-nav{background:linear-gradient(180deg,#2f2f2f,#1f2221);}
+
+/* ============================================================
+   ★ EXAM PACK CARDS — จัดการชุดข้อสอบ
+   ============================================================ */
+.exm-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px;}
+.exm-top .page-sub{margin-bottom:0;}
+.exm-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.exm-search-wrap{position:relative;}
+.exm-search-ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.6;pointer-events:none;}
+.exm-search{width:260px;padding-left:40px;}
+.exm-filter{width:auto;min-width:170px;cursor:pointer;}
+.exm-add-btn{white-space:nowrap;}
+.exm-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px;}
+.exm-sum-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(6,118,71,.05);min-width:0;}
+.exm-sum-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--pri-l);flex-shrink:0;}
+.exm-sum-ico.g{background:linear-gradient(135deg,#16b56c,#067a43);}
+.exm-sum-num{font-size:20px;font-weight:800;color:var(--navy);line-height:1.1;}
+.exm-sum-lbl{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.exm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+.exm-card{position:relative;background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:20px;display:flex;flex-direction:column;transition:box-shadow .2s,transform .2s,border-color .2s;overflow:hidden;}
+.exm-card::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#067a43,#16b56c);}
+.exm-card.is-closed::before,.exm-card.is-empty::before{background:linear-gradient(90deg,#9ca3af,#d6dbd8);}
+.exm-card:hover{border-color:#16b56c;box-shadow:0 10px 28px rgba(6,122,67,.14);transform:translateY(-2px);}
+.exm-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;}
+.exm-card-icon{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--pri-l);flex-shrink:0;}
+.exm-card.is-open .exm-card-icon{background:linear-gradient(135deg,#16b56c,#067a43);}
+.exm-status{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:20px;font-size:11.5px;font-weight:700;white-space:nowrap;}
+.exm-status::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.exm-status.open{background:#dcf5e7;color:#067a43;}
+.exm-status.closed{background:#f1f5f4;color:#5b6b64;}
+.exm-status.empty{background:#fef3c7;color:#92400e;}
+.exm-card-title{font-size:16.5px;font-weight:800;color:var(--navy);line-height:1.35;margin-bottom:6px;word-break:break-word;}
+.exm-card-desc{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5;}
+.exm-card-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;}
+.exm-metric{background:var(--bg);border-radius:10px;padding:9px 6px;text-align:center;}
+.exm-metric b{display:block;font-size:15px;font-weight:800;color:var(--navy);line-height:1.2;}
+.exm-metric small{font-size:10.5px;color:var(--muted);}
+.exm-card-foot{display:flex;gap:8px;margin-top:auto;padding-top:6px;}
+.exm-card-btn{flex:1;min-height:42px;}
+.exm-empty{background:var(--card);border:1.5px dashed var(--border);border-radius:16px;padding:48px 20px;text-align:center;color:var(--muted);font-size:13px;}
+
+/* settings disclosure */
+.exm-settings{margin-top:24px;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.exm-settings>summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:800;color:var(--navy);user-select:none;}
+.exm-settings>summary::-webkit-details-marker{display:none;}
+.exm-settings .exm-chev{transition:transform .2s;color:var(--pri);}
+.exm-settings[open] .exm-chev{transform:rotate(180deg);}
+.exm-settings-body{padding:4px 20px 20px;border-top:1px solid var(--border);}
+.exm-settings-body>.grid-2{margin-top:18px;}
+.exm-settings .card{box-shadow:none;}
+
+/* topic detail modal */
+.modal-open{overflow:hidden;}
+.exm-modal{padding:0!important;display:flex;flex-direction:column;max-height:90vh;overflow:hidden;}
+.exm-modal-head{display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:1px solid var(--border);background:linear-gradient(90deg,var(--pri-l),var(--card));}
+.exm-modal-icon{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#16b56c,#067a43);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.exm-modal-title{font-size:18px;font-weight:800;color:var(--navy);line-height:1.3;word-break:break-word;}
+.exm-modal-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+.exm-modal-close{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--navy);font-size:15px;cursor:pointer;flex-shrink:0;}
+.exm-modal-close:hover{background:var(--bg);}
+.exm-modal-body{overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch;padding:20px 22px;}
+.exm-modal-foot{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px;border-top:1px solid var(--border);background:var(--card);}
+.exm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;}
+.exm-stat{background:var(--bg);border-radius:12px;padding:12px;text-align:center;}
+.exm-stat b{display:block;font-size:19px;font-weight:800;color:var(--navy);}
+.exm-stat small{font-size:11px;color:var(--muted);}
+.exm-section{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px;}
+.exm-section-title{font-size:14.5px;font-weight:800;color:var(--navy);margin-bottom:14px;}
+.exm-setting-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.exm-setting{background:var(--bg);border-radius:12px;padding:14px;}
+.exm-setting-label{font-size:13px;font-weight:700;color:var(--navy);}
+.exm-setting-desc{font-size:11px;color:var(--muted);margin:2px 0 10px;min-height:15px;}
+.exm-stepper{display:flex;align-items:center;gap:8px;}
+.exm-stepper .inp{text-align:center;font-weight:800;padding:6px 8px;min-height:42px;background:var(--card);}
+.exm-stepper .btn{width:42px;padding:0;min-height:42px;font-size:18px;flex-shrink:0;line-height:1;}
+.exm-pass-pill{display:inline-flex;align-items:center;gap:6px;background:var(--green-bg);color:var(--green);font-weight:800;font-size:16px;border-radius:10px;padding:10px 14px;}
+.exm-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.exm-section-head .exm-section-title{margin-bottom:0;}
+.exm-q-tools{display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end;flex-wrap:wrap;}
+.exm-q-tools .inp{max-width:260px;min-height:40px;padding:8px 12px;}
+.exm-q-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));}
+.exm-q-list .q-card{box-shadow:none;}
+.exm-q-empty{grid-column:1/-1;text-align:center;padding:30px;color:var(--muted);font-size:13px;background:var(--bg);border-radius:12px;}
+
+/* dark mode tweaks */
+body.dark-mode .exm-status.open{background:#0f2f20;color:#5fd39a;}
+body.dark-mode .exm-status.closed{background:#232927;color:#a3b1ab;}
+body.dark-mode .exm-status.empty{background:#3a2d18;color:#f5c46b;}
+body.dark-mode .exm-card::before{background:linear-gradient(90deg,#0f8a4f,#2fd08a);}
+body.dark-mode .exm-card:hover{box-shadow:0 10px 28px rgba(0,0,0,.35);}
+body.dark-mode .exm-modal-head{background:linear-gradient(90deg,#0e2a1c,#1a1f1d);}
+body.dark-mode .q-card-head{background:linear-gradient(90deg,#0e2a1c,#1a1f1d);}
+body.dark-mode .q-card-foot{background:#171b19;}
+body.dark-mode .q-opt{background:#1a1f1d;}
+body.dark-mode .q-video-tag{background:#3b1e27;color:#f8a5a5;}
+body.dark-mode .q-video-tag.has{background:#0f2f20;color:#5fd39a;}
+body.dark-mode .login-box{background:#1a1f1d;}
+body.dark-mode .login-title{color:#fff;}
+body.dark-mode .exm-modal-close,body.dark-mode .exm-stepper .inp{background:var(--card);}
+body.dark-mode .tbl tr:hover td{background:#1f2623;}
+
+@media(max-width:1180px) and (min-width:769px){
+  .exm-summary{grid-template-columns:repeat(3,1fr);}
+}
+@media(max-width:768px){
+  .exm-top{flex-direction:column;align-items:stretch;gap:12px;}
+  .exm-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .exm-search-wrap{grid-column:1/-1;}
+  .exm-search,.exm-filter{width:100%!important;min-width:0;max-width:none!important;}
+  .exm-add-btn{grid-column:1/-1;min-height:46px;}
+  .exm-summary{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;}
+  .exm-sum-card{padding:10px 12px;gap:8px;}
+  .exm-sum-ico{width:34px;height:34px;font-size:15px;border-radius:10px;}
+  .exm-sum-num{font-size:17px;}
+  .exm-grid{grid-template-columns:1fr;gap:12px;}
+  .exm-card{padding:16px;}
+  .exm-card-metrics{gap:6px;}
+  .exm-card-btn{min-height:46px;font-size:13px;}
+  .exm-settings>summary{padding:14px 16px;font-size:13px;}
+  .exm-settings-body{padding:4px 14px 14px;}
+  .exm-modal{height:100dvh;max-height:100dvh!important;border-radius:0!important;width:100%!important;}
+  .exm-modal-head{padding:14px;padding-top:calc(14px + env(safe-area-inset-top,0px));}
+  .exm-modal-title{font-size:15.5px;}
+  .exm-modal-icon{width:40px;height:40px;border-radius:11px;font-size:17px;}
+  .exm-modal-close{width:44px;height:44px;}
+  .exm-modal-body{padding:14px 14px 20px;}
+  .exm-modal-foot{padding:12px 14px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
+  .exm-modal-foot .btn{flex:1;min-height:48px;font-size:14px;}
+  .exm-stats{grid-template-columns:repeat(2,1fr);gap:8px;}
+  .exm-section{padding:14px;}
+  .exm-setting-grid{grid-template-columns:1fr;gap:10px;}
+  .exm-section-head{flex-direction:column;align-items:stretch;}
+  .exm-q-tools{justify-content:stretch;}
+  .exm-q-tools .inp{max-width:none;width:100%;}
+  .exm-q-tools .btn{width:100%;min-height:46px;}
+  .exm-q-list{grid-template-columns:1fr;}
+}
+
 </style>
 </head>
 <body>
@@ -652,9 +810,9 @@ a{-webkit-tap-highlight-color:transparent;}
 <div id="login-page">
   <div class="login-box">
     <div class="login-logo">
-      <div class="login-icon">📋</div>
-      <div class="login-title">ระบบแบบทดสอบออนไลน์</div>
-      <div class="login-subtitle">Online Examination System</div>
+      <div class="ts-logo"><svg class="ts-mark" width="44" height="68" viewBox="0 0 90 140" aria-hidden="true"><defs><linearGradient id="tsga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16b56c"/><stop offset="1" stop-color="#067a43"/></linearGradient></defs><rect x="38" y="0" width="22" height="62" rx="11" fill="url(#tsga)"/><rect x="38" y="40" width="52" height="22" rx="11" fill="url(#tsga)"/><rect x="0" y="76" width="50" height="22" rx="11" fill="url(#tsga)"/><rect x="28" y="76" width="22" height="62" rx="11" fill="url(#tsga)"/><circle cx="71" cy="20" r="10" fill="#c9c9c9"/><circle cx="11" cy="117" r="10" fill="#c9c9c9"/></svg><span class="ts-word">Tech<span class="ts-word-swap">Swap</span></span></div>
+      <div class="login-title">ระบบแบบทดสอบออนไลน์ TechSwap</div>
+      <div class="login-subtitle">TechSwap Online Examination System</div>
     </div>
     <div id="login-error" class="alert alert-danger hidden"></div>
     <div class="fg"><label class="lbl" for="inp-fullname">ชื่อ-นามสกุล</label><input class="inp" id="inp-fullname" placeholder="กรอกชื่อและนามสกุล" autocomplete="name" required></div>
@@ -689,8 +847,8 @@ a{-webkit-tap-highlight-color:transparent;}
     <!-- Desktop collapse toggle -->
     <button id="sidebar-toggle-btn" onclick="toggleDesktopSidebar()" title="ซ่อน/แสดง Sidebar">‹</button>
     <div class="sidebar-logo">
-      <div class="logo-icon">📋</div><div class="logo-text">Exam System</div>
-      <div class="logo-sub">ระบบแบบทดสอบออนไลน์</div>
+      <div class="ts-logo"><svg class="ts-mark" width="24" height="37" viewBox="0 0 90 140" aria-hidden="true"><defs><linearGradient id="tsgb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16b56c"/><stop offset="1" stop-color="#067a43"/></linearGradient></defs><rect x="38" y="0" width="22" height="62" rx="11" fill="url(#tsgb)"/><rect x="38" y="40" width="52" height="22" rx="11" fill="url(#tsgb)"/><rect x="0" y="76" width="50" height="22" rx="11" fill="url(#tsgb)"/><rect x="28" y="76" width="22" height="62" rx="11" fill="url(#tsgb)"/><circle cx="71" cy="20" r="10" fill="#c9c9c9"/><circle cx="11" cy="117" r="10" fill="#c9c9c9"/></svg><span class="ts-word">Tech<span class="ts-word-swap">Swap</span></span></div>
+      <div class="logo-sub">ระบบแบบทดสอบออนไลน์ TechSwap</div>
     </div>
     <div class="nav-list" id="nav-list"></div>
     <div class="sidebar-footer">
@@ -711,7 +869,7 @@ a{-webkit-tap-highlight-color:transparent;}
     <!-- DASHBOARD -->
     <div id="page-dashboard" class="hidden">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-        <div><div class="page-title">📊 Dashboard</div><div class="page-sub">ภาพรวมระบบแบบทดสอบออนไลน์</div></div>
+        <div><div class="page-title">📊 Dashboard</div><div class="page-sub">ภาพรวมระบบแบบทดสอบออนไลน์ TechSwap</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btn-dashboard-print" class="btn btn-primary btn-sm" type="button">พิมพ์รายงาน / PDF</button><button id="btn-dashboard-theme" class="btn btn-ghost btn-sm" type="button">🌙 Dark Mode</button></div>
       </div>
       <!-- ★ FILTER BAR -->
@@ -766,9 +924,30 @@ a{-webkit-tap-highlight-color:transparent;}
 
     <!-- EXAM MANAGE -->
     <div id="page-exammanage" class="hidden">
-      <div class="page-title">⚙️ จัดการข้อสอบ</div>
-      <div class="page-sub">ตั้งค่าข้อสอบ เปิด/ปิดการสอบ จัดการรายข้อ และระบบเกียรติบัตร</div>
+      <div class="exm-top">
+        <div>
+          <div class="page-title">🗂️ จัดการชุดข้อสอบ</div>
+          <div class="page-sub">ดูและตั้งค่าชุดข้อสอบทั้งหมดของระบบแบบทดสอบ TechSwap</div>
+        </div>
+        <div class="exm-toolbar">
+          <div class="exm-search-wrap"><span class="exm-search-ico">🔍</span><input id="exm-search" class="inp exm-search" type="search" placeholder="ค้นหาชุดข้อสอบ..."></div>
+          <select id="exm-filter" class="inp exm-filter" aria-label="กรองสถานะชุดข้อสอบ">
+            <option value="all">ทุกสถานะ</option>
+            <option value="open">เปิดรับการสอบ</option>
+            <option value="closed">ปิดการสอบ</option>
+            <option value="empty">ยังไม่มีข้อสอบ</option>
+          </select>
+          <button class="btn btn-success exm-add-btn" id="btn-add-question" type="button">➕ เพิ่มข้อสอบใหม่</button>
+        </div>
+      </div>
       <div id="cfg-alert" class="hidden"></div>
+      <div id="exm-summary" class="exm-summary"></div>
+      <div id="exm-grid" class="exm-grid"></div>
+      <div id="exm-empty" class="exm-empty hidden"></div>
+
+      <details class="exm-settings" id="exm-settings">
+        <summary><span>⚙️ ตั้งค่าทั่วไป · ความปลอดภัย · เกียรติบัตร</span><span class="exm-chev">▾</span></summary>
+        <div class="exm-settings-body">
       <div class="grid-2" style="margin-bottom:18px;">
         <div class="card">
           <div style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:16px;">🎯 ตั้งค่าเกณฑ์ผ่าน</div>
@@ -806,6 +985,7 @@ a{-webkit-tap-highlight-color:transparent;}
           <div id="viol-config-info" class="alert alert-info" style="flex:1;min-width:200px;margin:0;font-size:12.5px;"></div>
         </div>
       </div>
+
       <div class="cert-settings-panel">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
           <div><div style="font-size:15px;font-weight:800;color:#92400e;">🏆 ระบบเกียรติบัตร</div><div style="font-size:12px;color:#78350f;margin-top:2px;">สร้างเกียรติบัตรอัตโนมัติจาก Google Slides เมื่อผู้สอบผ่าน</div></div>
@@ -834,54 +1014,11 @@ a{-webkit-tap-highlight-color:transparent;}
         </div>
         <div style="margin-top:14px;"><button class="btn btn-gold btn-sm" id="btn-save-cert-config">💾 บันทึกการตั้งค่าเกียรติบัตร</button></div>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;">
-        <button class="btn btn-primary" id="btn-open-analysis">📊 วิเคราะห์ข้อมูล</button>
-        <button class="btn btn-success" id="btn-add-question">➕ เพิ่มข้อสอบใหม่</button>
-      </div>
-
-      <!-- ★ EXAM ATTEMPT LIMIT PANEL -->
-      <div class="card" style="margin-bottom:22px;border:2px solid var(--border);">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:15px;font-weight:800;color:var(--navy);">🔁 กำหนดจำนวนครั้งในการเข้าสอบ</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:3px;">กำหนดจำนวนครั้งสูงสุดที่อนุญาตให้สอบแต่ละหัวข้อ (0 = ไม่จำกัดครั้ง)</div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="btn-save-limits">💾 บันทึกจำนวนครั้ง</button>
-        </div>
-        <div class="alert alert-info" style="font-size:12px;margin-bottom:14px;">
-          💡 <strong>ตัวอย่าง:</strong> ตั้งเป็น <strong>3</strong> = สอบได้ไม่เกิน 3 ครั้ง | ตั้งเป็น <strong>0</strong> = สอบได้ไม่จำกัด | หากผ่านแล้วจะถือว่าหมดสิทธิ์โดยอัตโนมัติ
-        </div>
-        <div id="exam-limit-rows">
-          <div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">📂 ยังไม่มีหัวข้อแบบทดสอบ</div>
-        </div>
-      </div>
-
-      <!-- ★ EXAM SCORE PANEL -->
-      <div class="card" style="margin-bottom:22px;border:2px solid var(--border);">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:15px;font-weight:800;color:var(--navy);">🎯 ตั้งค่าคะแนนต่อข้อแต่ละหัวข้อ</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:3px;">กำหนดคะแนนต่อ 1 ข้อ — คะแนนรวมใน Sheet Database จะเท่ากับ (ข้อถูก × คะแนนต่อข้อ)</div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="btn-save-scores">💾 บันทึกคะแนน</button>
-        </div>
-        <div class="alert alert-info" style="font-size:12px;margin-bottom:14px;">
-          💡 <strong>ตัวอย่าง:</strong> ข้อละ <strong>1 คะแนน</strong> × ตอบถูก 28 จาก 30 ข้อ = Score <strong>28</strong> | ข้อละ <strong>2 คะแนน</strong> = Score <strong>56</strong> | ตั้งเป็น <strong>0</strong> = บันทึกเป็น % ตามปกติ
-        </div>
-        <div id="exam-score-rows">
-          <div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">📂 ยังไม่มีหัวข้อแบบทดสอบ</div>
-        </div>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
-          <div><div style="font-size:15px;font-weight:800;color:var(--navy);">📋 รายการข้อสอบทั้งหมด</div><div style="font-size:12px;color:var(--muted);margin-top:2px;" id="q-count-label">โหลดข้อมูล...</div></div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <select class="inp" id="q-topic-filter" style="max-width:200px;"><option value="">📂 ทุกหัวข้อ</option></select>
-            <input class="inp" id="q-search" placeholder="🔍 ค้นหาคำถาม..." style="max-width:220px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+            <button class="btn btn-primary" id="btn-open-analysis" type="button">📊 วิเคราะห์ข้อมูล</button>
           </div>
         </div>
-        <div id="q-grid" class="q-grid"></div>
-      </div>
+      </details>
     </div>
 
     <!-- ★ EXAM ANALYSIS PAGE -->
@@ -897,7 +1034,7 @@ a{-webkit-tap-highlight-color:transparent;}
     <!-- EXAM -->
     <div id="page-exam" class="hidden">
       <div class="page-title">📝 เข้าสอบ</div>
-      <div id="exam-user-banner" class="card" style="margin:0 0 18px;background:linear-gradient(135deg,#eff6ff,#fff);border-left:5px solid var(--pri);">
+      <div id="exam-user-banner" class="card" style="margin:0 0 18px;background:linear-gradient(135deg,#eefaf3,#fff);border-left:5px solid var(--pri);">
         <div style="font-size:12px;color:var(--muted);font-weight:700;">ผู้ใช้งานปัจจุบัน</div>
         <div id="exam-user-name" style="font-size:19px;font-weight:800;color:var(--navy);margin-top:2px;"></div>
         <div id="exam-user-branch" style="font-size:14px;color:var(--pri);font-weight:700;margin-top:2px;"></div>
@@ -1143,6 +1280,64 @@ a{-webkit-tap-highlight-color:transparent;}
   </div>
 </div>
 
+<!-- Exam Topic Detail Modal -->
+<div id="modal-exmtopic" class="overlay hidden">
+  <div class="modal modal-xl exm-modal" role="dialog" aria-modal="true" aria-labelledby="exm-modal-title">
+    <div class="exm-modal-head">
+      <div class="exm-modal-icon" id="exm-modal-icon">📘</div>
+      <div style="flex:1;min-width:0;">
+        <div class="exm-modal-title" id="exm-modal-title">ชุดข้อสอบ</div>
+        <div class="exm-modal-sub" id="exm-modal-sub"></div>
+      </div>
+      <button class="exm-modal-close" id="btn-close-exmtopic" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+    </div>
+    <div class="exm-modal-body">
+      <div class="exm-stats" id="exm-modal-stats"></div>
+      <div class="exm-section">
+        <div class="exm-section-title">⚙️ ตั้งค่าชุดข้อสอบ</div>
+        <div class="exm-setting-grid" id="exm-setting-grid">
+          <div class="exm-setting">
+            <div class="exm-setting-label">🔁 จำนวนครั้งที่สอบได้</div>
+            <div class="exm-setting-desc">0 = ไม่จำกัดจำนวนครั้ง</div>
+            <div class="exm-stepper">
+              <button type="button" class="btn btn-ghost" data-step="-1" aria-label="ลดจำนวนครั้ง">−</button>
+              <input id="exm-limit" class="inp" type="number" min="0" max="999" inputmode="numeric" aria-label="จำนวนครั้งที่สอบได้">
+              <button type="button" class="btn btn-ghost" data-step="1" aria-label="เพิ่มจำนวนครั้ง">+</button>
+            </div>
+          </div>
+          <div class="exm-setting">
+            <div class="exm-setting-label">🎯 คะแนนต่อข้อ</div>
+            <div class="exm-setting-desc" id="exm-score-desc">0 = บันทึกเป็น %</div>
+            <div class="exm-stepper">
+              <button type="button" class="btn btn-ghost" data-score-step="-0.5" aria-label="ลดคะแนน">−</button>
+              <input id="exm-score" class="inp" type="number" min="0" max="100" step="0.5" inputmode="decimal" aria-label="คะแนนต่อข้อ">
+              <button type="button" class="btn btn-ghost" data-score-step="0.5" aria-label="เพิ่มคะแนน">+</button>
+            </div>
+          </div>
+          <div class="exm-setting">
+            <div class="exm-setting-label">✅ เกณฑ์ผ่าน</div>
+            <div class="exm-setting-desc">ใช้ร่วมกันทุกชุดข้อสอบ</div>
+            <div class="exm-pass-pill" id="exm-pass-pill">🎯 70%</div>
+          </div>
+        </div>
+      </div>
+      <div class="exm-section">
+        <div class="exm-section-head">
+          <div class="exm-section-title" id="exm-q-title">📝 รายการคำถาม</div>
+          <div class="exm-q-tools">
+            <input id="exm-q-search" class="inp" type="search" placeholder="🔍 ค้นหาคำถามในชุดนี้...">
+            <button class="btn btn-success btn-sm" id="btn-add-q-topic" type="button">➕ เพิ่มข้อในชุดนี้</button>
+          </div>
+        </div>
+        <div id="exm-q-list" class="q-grid exm-q-list"></div>
+      </div>
+    </div>
+    <div class="exm-modal-foot">
+      <button class="btn btn-ghost" id="btn-cancel-exmtopic" type="button">ปิด</button>
+      <button class="btn btn-primary" id="btn-save-exmtopic" type="button">💾 บันทึกการตั้งค่า</button>
+    </div>
+  </div>
+</div>
 <!-- Cert Edit Modal -->
 <div id="modal-cert-edit" class="overlay hidden">
   <div class="modal">
@@ -1289,15 +1484,30 @@ document.addEventListener('DOMContentLoaded', function() {
     var inp=$('cfg-max-violations'); var v=(parseInt(inp.value)||3)+1; inp.value=Math.min(10,v); updateViolConfigInfo();
   });
   $('cfg-max-violations').addEventListener('input', updateViolConfigInfo);
-  $('btn-save-limits').addEventListener('click', saveExamLimits);
-  $('btn-save-scores').addEventListener('click', saveExamScores);
   $('exam-toggle').addEventListener('click', toggleExam);
   $('cert-toggle').addEventListener('click', toggleCert);
   $('btn-save-cert-config').addEventListener('click', saveCertConfig);
   $('btn-open-analysis').addEventListener('click', openAnalysisModal);
-  $('btn-add-question').addEventListener('click', openAddQuestionModal);
-  $('q-search').addEventListener('input', filterQuestions);
-  $('q-topic-filter').addEventListener('change', filterQuestions);
+  $('btn-add-question').addEventListener('click', function(){ openAddQuestionModal(''); });
+  $('exm-search').addEventListener('input', renderExamCards);
+  $('exm-filter').addEventListener('change', renderExamCards);
+  $('exm-grid').addEventListener('click', function(e){
+    var b=e.target.closest('[data-action]'); if(!b) return;
+    if(b.dataset.action==='open-topic'||b.dataset.action==='edit-topic') openTopicModal(b.dataset.topic);
+  });
+  $('btn-close-exmtopic').addEventListener('click', closeTopicModal);
+  $('btn-cancel-exmtopic').addEventListener('click', closeTopicModal);
+  $('btn-save-exmtopic').addEventListener('click', saveTopicSettings);
+  $('btn-add-q-topic').addEventListener('click', function(){ openAddQuestionModal(S.exmTopic||''); });
+  $('modal-exmtopic').addEventListener('click', function(e){ if(e.target===this) closeTopicModal(); });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && $('modal-exmtopic') && !$('modal-exmtopic').classList.contains('hidden')) closeTopicModal(); });
+  $('exm-q-search').addEventListener('input', renderTopicQuestions);
+  $('exm-setting-grid').addEventListener('click', function(e){
+    var b=e.target.closest('[data-step],[data-score-step]'); if(!b) return;
+    if(b.dataset.step) stepExmNum('exm-limit',parseInt(b.dataset.step)||0,0,999);
+    if(b.dataset.scoreStep) stepExmNum('exm-score',parseFloat(b.dataset.scoreStep)||0,0,100);
+  });
+  $('exm-score').addEventListener('input', updateExmScoreDesc);
 
   $('btn-add-emp').addEventListener('click', function(){ openEmpModal(null); });
   $('btn-close-emp').addEventListener('click', function(){ $('modal-emp').classList.add('hidden'); });
@@ -1313,7 +1523,7 @@ document.addEventListener('DOMContentLoaded', function() {
   $('btn-save-q').addEventListener('click', saveQuestion);
   $('qf-video').addEventListener('input', previewQVideo);
   $('ans-selector').addEventListener('click', function(e){ var b=e.target.closest('[data-ans]'); if(b) selectCorrectAns(parseInt(b.dataset.ans)); });
-  $('q-grid').addEventListener('click', function(e){
+  $('exm-q-list').addEventListener('click', function(e){
     var b=e.target.closest('[data-action]'); if(!b) return;
     if(b.dataset.action==='edit-q') openEditQuestionModal(b.dataset.qid);
     if(b.dataset.action==='del-q')  deleteQuestion(b.dataset.qid);
@@ -1588,7 +1798,7 @@ function buildNav(){
   var items=isAdmin?[
     {page:'dashboard',     icon:'📊', label:'Dashboard'},
     {page:'employees',     icon:'👥', label:'จัดการพนักงาน'},
-    {page:'exammanage',    icon:'⚙️', label:'จัดการข้อสอบ'},
+    {page:'exammanage',    icon:'🗂️', label:'จัดการชุดข้อสอบ'},
     {page:'examanalysis',  icon:'🔬', label:'วิเคราะห์แบบทดสอบ'},
     {page:'report',        icon:'📈', label:'รายงานการสอบ'},
     '---',
@@ -1883,7 +2093,7 @@ function renderDashBars(bArr, mode){
 function printSummaryReport(){
   if(!S.user){showToast('ยังไม่ได้เข้าสู่ระบบ','กรุณาเข้าสู่ระบบก่อนพิมพ์รายงาน','warn');return;}
   var root=$('print-report-root'), isAdmin=S.user.role==='admin', now=new Date().toLocaleString('th-TH');
-  var html='<h1>รายงานสรุปการใช้งานระบบแบบทดสอบ</h1><p>วันที่จัดทำ: '+escH(now)+'</p><p>ชื่อ: '+escH(S.user.name||'-')+' | สาขา: '+escH(S.user.branch||'-')+' | ประเภทผู้ใช้: '+(isAdmin?'ผู้ดูแลระบบ':'ผู้ใช้งานทั่วไป')+'</p>';
+  var html='<h1>รายงานสรุปการใช้งานระบบแบบทดสอบ TechSwap</h1><p>วันที่จัดทำ: '+escH(now)+'</p><p>ชื่อ: '+escH(S.user.name||'-')+' | สาขา: '+escH(S.user.branch||'-')+' | ประเภทผู้ใช้: '+(isAdmin?'ผู้ดูแลระบบ':'ผู้ใช้งานทั่วไป')+'</p>';
   if(isAdmin){
     var logs=readAccessLog(), logins=logs.filter(function(r){return r.action==='login';}), byBranch={};
     logins.forEach(function(r){var b=String(r.branch||'ไม่ระบุสาข');byBranch[b]=(byBranch[b]||0)+1;});
@@ -2060,7 +2270,7 @@ function renderEmployees(){
       '<div id="emp-card-list" class="mobile-only" style="display:block!important;">'+(
       S.employees.length?S.employees.map(function(e){
         var brandHtml=e.brand?'<span class="brand-badge brand-'+(e.brand||'none')+'" style="font-size:11px;">'+e.brand+'</span>':'';
-        var topicsHtml=(e.allowedTopics&&e.allowedTopics.length>0)?'<span style="font-size:11px;background:#dbeafe;color:#1d4ed8;border-radius:8px;padding:2px 8px;margin-left:4px;">📋 '+e.allowedTopics.length+' หัวข้อ</span>':'';
+        var topicsHtml=(e.allowedTopics&&e.allowedTopics.length>0)?'<span style="font-size:11px;background:#e1f6ea;color:#0b7a4b;border-radius:8px;padding:2px 8px;margin-left:4px;">📋 '+e.allowedTopics.length+' หัวข้อ</span>':'';
         return '<div class="emp-m-card">'
           +'<div class="emp-m-name">'+e.name+' <span class="badge '+(e.role==='admin'?'badge-admin':'badge-emp')+'" style="font-size:10px;">'+e.role+'</span></div>'
           +'<div class="emp-m-meta">🏪 '+e.branch+' | รหัสสาขา '+e.branchcode+'</div>'
@@ -2080,7 +2290,7 @@ function renderEmployees(){
       ? '<span class="brand-badge brand-'+(e.brand||'none')+'" style="font-size:11px;">'+e.brand+'</span>'
       : '<span style="color:var(--muted);font-size:12px;">-</span>';
     var topicsHtml = (e.allowedTopics&&e.allowedTopics.length>0)
-      ? '<span style="font-size:11px;background:#dbeafe;color:#1d4ed8;border-radius:8px;padding:2px 8px;margin-left:4px;">📋 '+e.allowedTopics.length+' หัวข้อ</span>'
+      ? '<span style="font-size:11px;background:#e1f6ea;color:#0b7a4b;border-radius:8px;padding:2px 8px;margin-left:4px;">📋 '+e.allowedTopics.length+' หัวข้อ</span>'
       : '';
     return '<tr>'
       +'<td style="font-weight:600">'+e.name+'</td>'
@@ -2373,8 +2583,9 @@ function showAlert(id,msg,cls){var el=$(id);if(!el)return;el.className='alert '+
 // EXAM MANAGE
 // ============================================================
 function renderExamManage(){
+  if(S.exmTopic===undefined) S.exmTopic=null;
   $('cfg-pass-pct').value=S.examConfig.passPercent||70;
-  $('cfg-current-info').textContent='เกณฑ์ปัจจุบัน: '+(S.examConfig.passPercent||70)+'%  |  ข้อสอบ: '+S.questions.length+' ข้อ  |  '+S.topics.length+' หัวข้อ';
+  $('cfg-current-info').textContent='เกณฑ์ปัจจุบัน: '+(S.examConfig.passPercent||70)+'%  |  คำถาม: '+S.questions.length+' ข้อ  |  '+S.topics.length+' ชุดข้อสอบ';
   var mv=S.examConfig.maxViolations||3;
   $('cfg-max-violations').value=mv;
   updateViolConfigInfo();
@@ -2382,149 +2593,168 @@ function renderExamManage(){
   var ce=$('cert-toggle'),cl=$('cert-toggle-label');
   ce.className='toggle '+(S.examConfig.certEnabled?'on':'off');
   cl.textContent=S.examConfig.certEnabled?'🟢 เปิดใช้งาน':'🔴 ปิดระบบ';
-  cl.style.color=S.examConfig.certEnabled?'#059669':'var(--muted)';
+  cl.style.color=S.examConfig.certEnabled?'#067a43':'var(--muted)';
   $('cert-slide-id').value=S.examConfig.certSlideId||'';
   $('cert-folder-id').value=S.examConfig.certFolderId||'';
-  var tfil=$('q-topic-filter');
-  tfil.innerHTML='<option value="">📂 ทุกหัวข้อ</option>'+S.topics.map(function(t){return '<option value="'+escH(t)+'">'+escH(t)+'</option>';}).join('');
-  renderExamLimitRows();
-  renderExamScoreRows();
-  renderQuestionList(S.questions);
+  renderExamSummary();
+  renderExamCards();
+  if(S.exmTopic && $('modal-exmtopic') && !$('modal-exmtopic').classList.contains('hidden')) renderTopicModal();
 }
 
-// ★ RENDER EXAM LIMIT ROWS (per-topic)
-function renderExamLimitRows(){
-  var cont=$('exam-limit-rows');
-  if(!cont) return;
-  var limits=S.examConfig.examLimits||{};
+// ---------- stats per exam pack ----------
+function examTopicStats(title){
+  var qs=S.grouped[title]||[];
+  var videos=qs.filter(function(q){return q.video_detail&&q.video_detail.trim();}).length;
+  var attempts=0,passed=0,sum=0;
+  (S.database||[]).forEach(function(d){
+    if(String(d.examTitle||'')!==title) return;
+    attempts++;
+    if(String(d.status||'')==='ผ่าน') passed++;
+    var n=parseFloat(String(d.percent||'0').replace(/%/g,''));
+    if(!isNaN(n)){ if(n>0&&n<=1) n=n*100; sum+=n; }
+  });
+  return {qCount:qs.length,videos:videos,attempts:attempts,passed:passed,
+    passRate:attempts?Math.round(passed/attempts*100):0,
+    avg:attempts?Math.round(sum/attempts):0};
+}
+function examTopicStatus(qCount){
+  if(!qCount) return {cls:'empty',text:'ยังไม่มีข้อสอบ'};
+  return S.examConfig.examOpen?{cls:'open',text:'เปิดรับการสอบ'}:{cls:'closed',text:'ปิดการสอบ'};
+}
+
+// ---------- summary strip ----------
+function renderExamSummary(){
+  var cont=$('exm-summary'); if(!cont) return;
+  var db=S.database||[], passed=db.filter(function(d){return String(d.status||'')==='ผ่าน';}).length;
+  var rate=db.length?Math.round(passed/db.length*100):0;
+  var cards=[
+    {ico:'🗂️',g:true,num:S.topics.length,lbl:'ชุดข้อสอบ'},
+    {ico:'📝',num:S.questions.length,lbl:'คำถามทั้งหมด'},
+    {ico:S.examConfig.examOpen?'🟢':'🔴',num:S.examConfig.examOpen?'เปิด':'ปิด',lbl:'สถานะการสอบ'},
+    {ico:'👥',num:db.length,lbl:'ผู้เข้าสอบทั้งหมด'},
+    {ico:'🎯',num:rate+'%',lbl:'อัตราผ่าน'}
+  ];
+  cont.innerHTML=cards.map(function(c){return '<div class="exm-sum-card"><div class="exm-sum-ico'+(c.g?' g':'')+'">'+c.ico+'</div><div style="min-width:0"><div class="exm-sum-num">'+c.num+'</div><div class="exm-sum-lbl">'+c.lbl+'</div></div></div>';}).join('');
+}
+
+// ---------- card grid ----------
+function renderExamCards(){
+  var grid=$('exm-grid'),empty=$('exm-empty'); if(!grid||!empty) return;
+  var k=String(($('exm-search')||{}).value||'').trim().toLowerCase();
+  var f=String(($('exm-filter')||{}).value||'all');
+  var passPct=parseInt(S.examConfig.passPercent)||70,limits=S.examConfig.examLimits||{},scores=S.examConfig.examScores||{};
   if(!S.topics.length){
-    cont.innerHTML='<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">📂 ยังไม่มีหัวข้อแบบทดสอบ</div>';
+    grid.innerHTML='';
+    empty.classList.remove('hidden');
+    empty.innerHTML='<div style="font-size:44px;margin-bottom:10px;">📂</div><div style="font-weight:800;color:var(--navy);margin-bottom:4px;">ยังไม่มีชุดข้อสอบ</div><div>กด “➕ เพิ่มข้อสอบใหม่” เพื่อสร้างคำถามชุดแรก</div>';
     return;
   }
-  cont.innerHTML=S.topics.map(function(title,idx){
-    var cur=parseInt(limits[title])||0;
-    var badgeHtml= cur===0
-      ? '<span class="limit-badge-unlimited">♾️ ไม่จำกัด</span>'
-      : '<span class="limit-badge-set">🔒 จำกัด '+cur+' ครั้ง</span>';
-    return '<div class="limit-topic-row" id="limit-row-'+idx+'">'
-      +'<div class="limit-topic-name">'+escH(title)+'</div>'
-      +'<div class="limit-input-wrap">'
-        +'<span style="font-size:12px;color:var(--muted);">จำนวนครั้ง:</span>'
-        +'<input type="number" min="0" max="999" value="'+cur+'" '
-          +'style="width:72px;padding:6px 10px;border-radius:7px;border:1.5px solid var(--border);font-size:13px;font-weight:700;text-align:center;" '
-          +'id="limit-inp-'+idx+'" '
-          +'onchange="updateLimitBadge('+idx+',\''+escH(title)+'\')" '
-          +'oninput="updateLimitBadge('+idx+',\''+escH(title)+'\')">'
-        +'<span id="limit-badge-'+idx+'">'+badgeHtml+'</span>'
+  var topics=S.topics.filter(function(t){
+    if(k&&String(t).toLowerCase().indexOf(k)===-1) return false;
+    var st=examTopicStatus((S.grouped[t]||[]).length).cls;
+    return f==='all'||st===f;
+  });
+  if(!topics.length){
+    grid.innerHTML='';
+    empty.classList.remove('hidden');
+    empty.innerHTML='<div style="font-size:44px;margin-bottom:10px;">🔍</div><div style="font-weight:800;color:var(--navy);">ไม่พบชุดข้อสอบที่ตรงกับเงื่อนไข</div>';
+    return;
+  }
+  empty.classList.add('hidden');
+  grid.innerHTML=topics.map(function(t){
+    var s=examTopicStats(t),st=examTopicStatus(s.qCount);
+    var lim=parseInt(limits[t])||0,spq=parseFloat(scores[t])||0;
+    var desc=s.qCount+' คำถาม'+(s.videos?' · 🎬 '+s.videos+' ข้อมีวิดีโอ':'')+' · ผู้เข้าสอบ '+s.attempts+' คน';
+    var scoring=spq>0?'🎯 ข้อละ '+spq+' คะแนน':'📊 คะแนนเป็นเปอร์เซ็นต์';
+    var rateTxt=s.attempts?' · อัตราผ่าน '+s.passRate+'%':'';
+    return '<article class="exm-card is-'+st.cls+'">'
+      +'<div class="exm-card-top"><div class="exm-card-icon">'+(st.cls==='empty'?'📂':'📘')+'</div><span class="exm-status '+st.cls+'">'+st.text+'</span></div>'
+      +'<h3 class="exm-card-title">'+escH(t)+'</h3>'
+      +'<div class="exm-card-desc">'+desc+'</div>'
+      +'<div class="exm-card-metrics">'
+        +'<div class="exm-metric"><b>'+s.qCount+'</b><small>ข้อ</small></div>'
+        +'<div class="exm-metric"><b>'+passPct+'%</b><small>เกณฑ์ผ่าน</small></div>'
+        +'<div class="exm-metric"><b>'+(lim>0?lim:'♾️')+'</b><small>'+(lim>0?'ครั้ง':'ไม่จำกัด')+'</small></div>'
       +'</div>'
-    +'</div>';
+      +'<div class="exm-card-desc" style="margin:0 0 12px;">'+scoring+rateTxt+'</div>'
+      +'<div class="exm-card-foot">'
+        +'<button class="btn btn-ghost exm-card-btn" type="button" data-action="open-topic" data-topic="'+escA(t)+'">ดูรายละเอียด</button>'
+        +'<button class="btn btn-primary exm-card-btn" type="button" data-action="edit-topic" data-topic="'+escA(t)+'">✏️ แก้ไข</button>'
+      +'</div></article>';
   }).join('');
 }
 
-function updateLimitBadge(idx, title){
-  var inp=$('limit-inp-'+idx);
-  var badge=$('limit-badge-'+idx);
-  if(!inp||!badge) return;
-  var val=parseInt(inp.value)||0;
-  if(val<0){inp.value=0;val=0;}
-  badge.innerHTML= val===0
-    ? '<span class="limit-badge-unlimited">♾️ ไม่จำกัด</span>'
-    : '<span class="limit-badge-set">🔒 จำกัด '+val+' ครั้ง</span>';
+// ---------- topic detail modal ----------
+function openTopicModal(title){
+  S.exmTopic=title;
+  if($('exm-q-search')) $('exm-q-search').value='';
+  renderTopicModal();
+  $('modal-exmtopic').classList.remove('hidden');
+  document.body.classList.add('modal-open');
 }
-
-// ★ SAVE EXAM LIMITS
-function saveExamLimits(){
-  var limits={};
-  S.topics.forEach(function(title,idx){
-    var inp=$('limit-inp-'+idx);
-    var val=inp?Math.max(0,parseInt(inp.value)||0):0;
-    limits[title]=val;
+function closeTopicModal(){
+  if($('modal-exmtopic')) $('modal-exmtopic').classList.add('hidden');
+  document.body.classList.remove('modal-open');
+  S.exmTopic=null;
+}
+function renderTopicModal(){
+  var t=S.exmTopic; if(!t||!$('exm-modal-title')) return;
+  if(S.topics.indexOf(t)===-1){closeTopicModal();return;}
+  var s=examTopicStats(t),st=examTopicStatus(s.qCount);
+  var limits=S.examConfig.examLimits||{},scores=S.examConfig.examScores||{};
+  $('exm-modal-title').textContent=t;
+  $('exm-modal-icon').textContent=st.cls==='empty'?'📂':'📘';
+  $('exm-modal-sub').innerHTML='<span class="exm-status '+st.cls+'" style="margin-right:6px;">'+st.text+'</span>'+s.qCount+' คำถาม · '+s.videos+' ข้อมีวิดีโอ';
+  $('exm-modal-stats').innerHTML=
+    '<div class="exm-stat"><b>'+s.qCount+'</b><small>จำนวนข้อ</small></div>'
+    +'<div class="exm-stat"><b>'+s.attempts+'</b><small>ผู้เข้าสอบ</small></div>'
+    +'<div class="exm-stat"><b>'+s.passRate+'%</b><small>อัตราผ่าน</small></div>'
+    +'<div class="exm-stat"><b>'+(s.attempts?s.avg+'%':'-')+'</b><small>คะแนนเฉลี่ย</small></div>';
+  $('exm-limit').value=parseInt(limits[t])||0;
+  $('exm-score').value=parseFloat(scores[t])||0;
+  updateExmScoreDesc();
+  $('exm-pass-pill').textContent='🎯 '+(parseInt(S.examConfig.passPercent)||70)+'%';
+  renderTopicQuestions();
+}
+function updateExmScoreDesc(){
+  var el=$('exm-score-desc'); if(!el) return;
+  var v=parseFloat(($('exm-score')||{}).value)||0;
+  var n=S.exmTopic?(S.grouped[S.exmTopic]||[]).length:0;
+  el.textContent=v>0?('รวมสูงสุด '+(Math.round(v*n*10)/10)+' คะแนน จาก '+n+' ข้อ'):'0 = บันทึกเป็น %';
+}
+function stepExmNum(id,d,min,max){
+  var el=$(id); if(!el) return;
+  var v=(parseFloat(el.value)||0)+d;
+  if(v<min) v=min; if(max!==undefined&&v>max) v=max;
+  el.value=Math.round(v*10)/10;
+  if(id==='exm-score') updateExmScoreDesc();
+}
+function saveTopicSettings(){
+  var t=S.exmTopic; if(!t){return;}
+  var lim=Math.max(0,parseInt($('exm-limit').value)||0);
+  var spq=Math.max(0,parseFloat($('exm-score').value)||0);
+  var limits={},scores={};
+  S.topics.forEach(function(x){
+    limits[x]=parseInt((S.examConfig.examLimits||{})[x])||0;
+    scores[x]=parseFloat((S.examConfig.examScores||{})[x])||0;
   });
-  showGlobalLoading('กรุณารอสักครู่','กำลังบันทึกจำนวนครั้งสอบ...');
+  limits[t]=lim; scores[t]=spq;
+  showGlobalLoading('กรุณารอสักครู่','กำลังบันทึกการตั้งค่าชุดข้อสอบ...');
   google.script.run.withSuccessHandler(function(r){
-    hideGlobalLoading();
-    if(r&&r.success){
-      S.examConfig.examLimits=limits;
-      showToast('บันทึกข้อมูลเรียบร้อย','บันทึกจำนวนครั้งสอบแต่ละหัวข้อสำเร็จ','success');
-      renderExamLimitRows();
-    } else {
-      showToast('เกิดข้อผิดพลาด',r?r.message:'','error');
-    }
-  }).withFailureHandler(function(e){
-    hideGlobalLoading();
-    showToast('เกิดข้อผิดพลาด',e.message,'error');
-  }).saveExamLimits(limits);
+    if(!r||!r.success){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',r?r.message:'','error');return;}
+    google.script.run.withSuccessHandler(function(r2){
+      hideGlobalLoading();
+      if(r2&&r2.success){
+        S.examConfig.examLimits=limits; S.examConfig.examScores=scores;
+        showToast('บันทึกข้อมูลเรียบร้อย','บันทึกการตั้งค่าชุด “'+t+'” สำเร็จ','success');
+        renderExamCards(); renderTopicModal();
+      } else {
+        showToast('เกิดข้อผิดพลาด',r2?r2.message:'','error');
+      }
+    }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamScores(scores);
+  }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamLimits(limits);
 }
 
-// ============================================================
-// ★ EXAM SCORE ROWS — คะแนนต่อข้อแต่ละหัวข้อ
-// ============================================================
-function renderExamScoreRows(){
-  var cont=$('exam-score-rows');
-  if(!cont) return;
-  var scores=S.examConfig.examScores||{};
-  if(!S.topics.length){
-    cont.innerHTML='<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">📂 ยังไม่มีหัวข้อแบบทดสอบ</div>';
-    return;
-  }
-  cont.innerHTML=S.topics.map(function(title,idx){
-    var cur=parseFloat(scores[title])||0;
-    var qCount=(S.grouped[title]||[]).length;
-    var maxScore=cur>0?cur*qCount:null;
-    var badgeHtml=cur===0
-      ?'<span class="limit-badge-unlimited">📊 บันทึกเป็น %</span>'
-      :'<span class="limit-badge-set" style="background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;">🎯 max '+maxScore+' คะแนน</span>';
-    return '<div class="limit-topic-row" id="score-row-'+idx+'">'
-      +'<div class="limit-topic-name">'+escH(title)
-        +'<span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:6px;">('+qCount+' ข้อ)</span>'
-      +'</div>'
-      +'<div class="limit-input-wrap">'
-        +'<span style="font-size:12px;color:var(--muted);">คะแนน/ข้อ:</span>'
-        +'<input type="number" min="0" max="100" step="0.5" value="'+cur+'" '
-          +'style="width:80px;padding:6px 10px;border-radius:7px;border:1.5px solid var(--border);font-size:13px;font-weight:700;text-align:center;" '
-          +'id="score-inp-'+idx+'" '
-          +'onchange="updateScoreBadge('+idx+',\''+escH(title)+'\')" '
-          +'oninput="updateScoreBadge('+idx+',\''+escH(title)+'\')">'
-        +'<span id="score-badge-'+idx+'">'+badgeHtml+'</span>'
-      +'</div>'
-    +'</div>';
-  }).join('');
-}
-
-function updateScoreBadge(idx, title){
-  var inp=$('score-inp-'+idx);
-  var badge=$('score-badge-'+idx);
-  if(!inp||!badge) return;
-  var val=parseFloat(inp.value)||0;
-  if(val<0){inp.value=0;val=0;}
-  var qCount=(S.grouped[title]||[]).length;
-  badge.innerHTML=val===0
-    ?'<span class="limit-badge-unlimited">📊 บันทึกเป็น %</span>'
-    :'<span class="limit-badge-set" style="background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;">🎯 max '+(val*qCount)+' คะแนน</span>';
-}
-
-function saveExamScores(){
-  var scores={};
-  S.topics.forEach(function(title,idx){
-    var inp=$('score-inp-'+idx);
-    var val=inp?Math.max(0,parseFloat(inp.value)||0):0;
-    scores[title]=val;
-  });
-  showGlobalLoading('กรุณารอสักครู่','กำลังบันทึกคะแนนต่อข้อ...');
-  google.script.run.withSuccessHandler(function(r){
-    hideGlobalLoading();
-    if(r&&r.success){
-      S.examConfig.examScores=scores;
-      showToast('บันทึกข้อมูลเรียบร้อย','บันทึกคะแนนต่อข้อแต่ละหัวข้อสำเร็จ','success');
-      renderExamScoreRows();
-    } else {
-      showToast('เกิดข้อผิดพลาด',r?r.message:'','error');
-    }
-  }).withFailureHandler(function(e){
-    hideGlobalLoading();
-    showToast('เกิดข้อผิดพลาด',e.message,'error');
-  }).saveExamScores(scores);
-}
 function updateToggleUI(){var o=S.examConfig.examOpen,t=$('exam-toggle'),l=$('toggle-label'),b=$('toggle-status-box');if(!t)return;t.className='toggle '+(o?'on':'off');l.textContent=o?'🟢 เปิดรับการสอบ':'🔴 ปิดการสอบ';l.style.color=o?'#059669':'var(--muted)';b.className='alert '+(o?'alert-success':'alert-danger');b.textContent=o?'พนักงานสามารถเข้าสอบได้':'พนักงานไม่สามารถเข้าสอบได้';}
 function toggleExam(){S.examConfig.examOpen=!S.examConfig.examOpen;updateToggleUI();google.script.run.withSuccessHandler(function(){}).saveExamConfig(S.examConfig);}
 function toggleCert(){S.examConfig.certEnabled=!S.examConfig.certEnabled;var ce=$('cert-toggle'),cl=$('cert-toggle-label');ce.className='toggle '+(S.examConfig.certEnabled?'on':'off');cl.textContent=S.examConfig.certEnabled?'🟢 เปิดใช้งาน':'🔴 ปิดระบบ';cl.style.color=S.examConfig.certEnabled?'#059669':'var(--muted)';}
@@ -2594,29 +2824,35 @@ function saveCertConfig(){
 // ============================================================
 // QUESTIONS (admin)
 // ============================================================
-function renderQuestionList(qs){
-  $('q-count-label').textContent='ทั้งหมด '+qs.length+' ข้อ  |  '+S.topics.length+' หัวข้อ';
-  if(!qs.length){$('q-grid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);">📭 ยังไม่มีข้อสอบ</div>';return;}
-  var groupMap={},groupOrder=[];
-  qs.forEach(function(q){var t=q.title||'ไม่มีหัวข้อ';if(!groupMap[t]){groupMap[t]=[];groupOrder.push(t);}groupMap[t].push(q);});
-  var html='';
-  groupOrder.forEach(function(topicTitle){
-    var topicQs=groupMap[topicTitle];
-    html+='<div class="topic-group"><div class="topic-group-header"><h3>📂 '+escH(topicTitle)+'</h3><span class="badge badge-emp">'+topicQs.length+' ข้อ</span></div><div class="q-grid">';
-    topicQs.forEach(function(q,i){
-      var hasV=q.video_detail&&q.video_detail.trim();
-      var opts=[q.opt1,q.opt2,q.opt3,q.opt4].map(function(o,oi){var n=oi+1,ok=n===parseInt(q.answer);return '<div class="q-opt'+(ok?' correct':'')+'"><div class="q-opt-num">'+n+'</div><span>'+(o||'(ว่าง)')+'</span>'+(ok?'<span style="margin-left:auto">✅</span>':'')+'</div>';}).join('');
-      html+='<div class="q-card"><div class="q-card-head"><div class="q-num-badge">'+(i+1)+'</div><div class="q-question-text">'+escH(q.question)+'</div></div><div class="q-card-body"><div class="q-opts">'+opts+'</div></div><div class="q-card-foot"><span class="q-video-tag'+(hasV?' has':'')+'">'+(hasV?'🎬 มีวิดีโอ':'📹 ไม่มีวิดีโอ')+'</span><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" data-action="edit-q" data-qid="'+q.id+'">✏️</button><button class="btn btn-danger btn-sm" data-action="del-q" data-qid="'+q.id+'">🗑️</button></div></div></div>';
-    });
-    html+='</div></div>';
+function renderTopicQuestions(){
+  var cont=$('exm-q-list'); if(!cont||!S.exmTopic) return;
+  var all=S.grouped[S.exmTopic]||[];
+  var k=String(($('exm-q-search')||{}).value||'').trim().toLowerCase();
+  var qs=!k?all:all.filter(function(q){
+    if(String(q.question||'').toLowerCase().indexOf(k)>-1) return true;
+    return [q.opt1,q.opt2,q.opt3,q.opt4].some(function(o){return String(o||'').toLowerCase().indexOf(k)>-1;});
   });
-  $('q-grid').innerHTML=html;
+  if($('exm-q-title')) $('exm-q-title').textContent='📝 รายการคำถาม ('+(k?qs.length+' / '+all.length:all.length)+')';
+  if(!qs.length){
+    cont.innerHTML='<div class="exm-q-empty">'+(all.length?'ไม่พบคำถามที่ค้นหา':'ชุดนี้ยังไม่มีคำถาม กด “➕ เพิ่มข้อในชุดนี้” เพื่อเริ่มสร้าง')+'</div>';
+    return;
+  }
+  cont.innerHTML=qs.map(function(q,i){
+    var hasV=q.video_detail&&q.video_detail.trim();
+    var opts=[q.opt1,q.opt2,q.opt3,q.opt4].map(function(o,oi){
+      var n=oi+1,ok=n===parseInt(q.answer);
+      return '<div class="q-opt'+(ok?' correct':'')+'"><div class="q-opt-num">'+n+'</div><span>'+(o?escH(o):'(ว่าง)')+'</span>'+(ok?'<span style="margin-left:auto">✅</span>':'')+'</div>';
+    }).join('');
+    return '<div class="q-card"><div class="q-card-head"><div class="q-num-badge">'+(i+1)+'</div><div class="q-question-text">'+escH(q.question)+'</div></div>'
+      +'<div class="q-card-body"><div class="q-opts">'+opts+'</div></div>'
+      +'<div class="q-card-foot"><span class="q-video-tag'+(hasV?' has':'')+'">'+(hasV?'🎬 มีวิดีโอ':'📹 ไม่มีวิดีโอ')+'</span>'
+      +'<div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" type="button" data-action="edit-q" data-qid="'+escA(q.id)+'">✏️ แก้ไข</button>'
+      +'<button class="btn btn-danger btn-sm" type="button" data-action="del-q" data-qid="'+escA(q.id)+'">🗑️</button></div></div></div>';
+  }).join('');
 }
-function filterQuestions(){
-  var k=($('q-search').value||'').toLowerCase();var topicFilter=$('q-topic-filter').value;
-  renderQuestionList(S.questions.filter(function(q){var matchTopic=!topicFilter||(q.title||'ไม่มีหัวข้อ')===topicFilter;var matchKey=!k||(q.question.toLowerCase().indexOf(k)>-1||q.opt1.toLowerCase().indexOf(k)>-1);return matchTopic&&matchKey;}));
-}
+
 function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escA(s){return escH(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // แสดง percent: รองรับทั้ง "95%", "0.95", "95"
 // fmtPct — แสดง % ให้ถูกต้อง
 // Backend ส่งมาเป็น "95%" แล้ว แต่ fallback รองรับ decimal 0.95 และตัวเลข 95
@@ -2632,7 +2868,7 @@ function fmtPct(v){
   return n+'%';
 }
 
-function openAddQuestionModal(){S.editingQ=null;$('modal-q-title').textContent='➕ เพิ่มข้อสอบใหม่';['qf-id','qf-title','qf-question','qf-opt1','qf-opt2','qf-opt3','qf-opt4','qf-video'].forEach(function(id){$(id).value='';});$('qf-video-preview').innerHTML='';selectCorrectAns(1);$('topic-datalist').innerHTML=S.topics.map(function(t){return '<option value="'+escH(t)+'">'+escH(t)+'</option>';}).join('');$('modal-question').classList.remove('hidden');}
+function openAddQuestionModal(topic){S.editingQ=null;$('modal-q-title').textContent='➕ เพิ่มข้อสอบใหม่';['qf-id','qf-title','qf-question','qf-opt1','qf-opt2','qf-opt3','qf-opt4','qf-video'].forEach(function(id){$(id).value='';});$('qf-video-preview').innerHTML='';$('qf-title').value=(typeof topic==='string'?topic:'');selectCorrectAns(1);$('topic-datalist').innerHTML=S.topics.map(function(t){return '<option value="'+escH(t)+'">'+escH(t)+'</option>';}).join('');$('modal-question').classList.remove('hidden');}
 function openEditQuestionModal(qId){var q=S.questions.find(function(x){return String(x.id)===String(qId);});if(!q)return;S.editingQ=qId;$('modal-q-title').textContent='✏️ แก้ไขข้อสอบ';$('qf-id').value=q.id;$('qf-title').value=q.title||'';$('qf-question').value=q.question;$('qf-opt1').value=q.opt1;$('qf-opt2').value=q.opt2;$('qf-opt3').value=q.opt3;$('qf-opt4').value=q.opt4;$('qf-video').value=q.video_detail||'';selectCorrectAns(parseInt(q.answer)||1);previewQVideo();$('topic-datalist').innerHTML=S.topics.map(function(t){return '<option value="'+escH(t)+'">'+escH(t)+'</option>';}).join('');$('modal-question').classList.remove('hidden');}
 function closeQuestionModal(){$('modal-question').classList.add('hidden');$('qf-video-preview').innerHTML='';}
 function selectCorrectAns(n){$('qf-answer').value=n;[1,2,3,4].forEach(function(i){var b=$('ans-btn-'+i);if(b)b.className='ans-btn'+(i===n?' selected':'');});}
@@ -2777,7 +3013,7 @@ function renderAnalysisContent(r){
     }).join('');
 
     return '<div class="analysis-topic-block">'
-      +'<div class="analysis-topic-header" style="background:linear-gradient(90deg,var(--pri-l),#fff);">'
+      +'<div class="analysis-topic-header" style="background:linear-gradient(90deg,var(--pri-l),var(--card));">'
         +'<div>'
           +'<div class="analysis-topic-title">📂 '+escH(topic.title)+'</div>'
           +'<div class="analysis-topic-meta">'+topic.questions.length+' คำถาม | '+topic.totalAns+' การตอบ | '+alertBadge+'</div>'
@@ -3597,7 +3833,7 @@ function exportReportPDF(){
 
   // KPI boxes
   var kpiHtml = [
-    {label:'พนักงานที่สอบได้', val:filteredEmps.length, color:'#1d5fa8'},
+    {label:'พนักงานที่สอบได้', val:filteredEmps.length, color:'#0b8f52'},
     {label:'สอบแล้ว (คน)',    val:examedCount,          color:'#7c3aed'},
     {label:'ผ่านการสอบ',      val:passedRows.length,    color:'#059669'},
     {label:'อัตราผ่าน',       val:passRate+'%',         color:passRate>=70?'#059669':'#dc2626'}
@@ -3618,7 +3854,7 @@ function exportReportPDF(){
           +'<td style="padding:7px 10px;">'+escH(r.username)+'</td>'
           +'<td style="padding:7px 10px;">'+escH(r.branch)+'</td>'
           +'<td style="padding:7px 10px;">'+escH(r.examTitle||'-')+'</td>'
-          +'<td style="padding:7px 10px;text-align:center;font-weight:700;color:#1d5fa8;">'+r.score+'</td>'
+          +'<td style="padding:7px 10px;text-align:center;font-weight:700;color:#0b8f52;">'+r.score+'</td>'
           +'<td style="padding:7px 10px;text-align:center;font-weight:700;">'+fmtPct(r.percent)+'</td>'
           +'<td style="padding:7px 10px;text-align:center;font-weight:700;color:'+statusColor+';">'+r.status+'</td>'
           +'<td style="padding:7px 10px;color:#666;">'+escH(r.date+' '+r.time)+'</td>'
@@ -3651,14 +3887,14 @@ function exportReportPDF(){
   var html = '<!DOCTYPE html><html><head>'
     +'<meta charset="utf-8">'
     +'<meta name="viewport" content="width=device-width,initial-scale=1">'
-    +'<title>รายงานการสอบ — '+escH(filterLabel)+'</title>'
+    +'<title>TechSwap | รายงานการสอบ — '+escH(filterLabel)+'</title>'
     +'<style>'
       +'*{box-sizing:border-box;margin:0;padding:0;}'
       +'body{font-family:"Sarabun","Noto Sans Thai",sans-serif;font-size:13px;color:#1e293b;background:#fff;padding:20px;}'
-      +'h1{font-size:18px;font-weight:900;color:#1d5fa8;margin-bottom:2px;}'
+      +'h1{font-size:18px;font-weight:900;color:#0b8f52;margin-bottom:2px;}'
       +'.sub{font-size:12px;color:#64748b;margin-bottom:16px;}'
       +'table{width:100%;border-collapse:collapse;font-size:12px;}'
-      +'th{background:#1d5fa8;color:#fff;padding:8px 10px;text-align:left;font-size:11px;}'
+      +'th{background:#0b8f52;color:#fff;padding:8px 10px;text-align:left;font-size:11px;}'
       +'td{border-bottom:1px solid #e2e8f0;}'
       +'h2{font-size:14px;font-weight:800;color:#1e293b;margin:18px 0 10px;padding-bottom:6px;border-bottom:2px solid #e2e8f0;}'
       +'@media print{'
@@ -3677,7 +3913,7 @@ function exportReportPDF(){
 
     // Print button (hidden when printing)
     +'<div class="no-print" style="margin-bottom:16px;">'
-      +'<button onclick="window.print()" style="background:#1d5fa8;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:13px;font-family:inherit;cursor:pointer;font-weight:700;">🖨️ พิมพ์ / บันทึก PDF</button>'
+      +'<button onclick="window.print()" style="background:#0b8f52;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:13px;font-family:inherit;cursor:pointer;font-weight:700;">🖨️ พิมพ์ / บันทึก PDF</button>'
       +'&nbsp;<button onclick="window.close()" style="background:#f1f5f9;color:#475569;border:none;border-radius:8px;padding:10px 16px;font-size:13px;font-family:inherit;cursor:pointer;">✕ ปิด</button>'
     +'</div>'
 
