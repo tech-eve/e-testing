@@ -382,6 +382,19 @@ a{-webkit-tap-highlight-color:transparent;}
 .exam-q-header-mobile{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:6px;}
 .exam-nav-bar{display:flex;gap:8px;margin-top:16px;}
 .exam-nav-bar .btn{flex:1;text-align:center;}
+.exam-media-panel{margin:14px 0 16px;padding:12px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(145deg,var(--pri-l),var(--card) 46%);box-shadow:0 6px 18px rgba(6,118,71,.08);min-width:0;}
+.exam-media-heading{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;}.exam-media-icon{width:34px;height:34px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px;}
+.exam-media-title{display:block;font-size:13px;font-weight:800;color:var(--navy);}.exam-media-subtitle{display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.45;}
+.exam-image-link{display:block;text-align:center;border-radius:12px;overflow:hidden;background:#0b0f0d;cursor:zoom-in;}.exam-image-link:focus-visible,.exam-media-external:focus-visible{outline:3px solid var(--pri-m);outline-offset:3px;}
+.exam-question-image{display:block;width:100%;max-height:min(62vh,720px);margin:0 auto;object-fit:contain;background:#0b0f0d;}
+.exam-image-fallback{padding:18px;text-align:center;border:1px dashed var(--border);border-radius:12px;color:var(--muted);background:var(--bg);font-size:12px;}
+.exam-video-stage{position:relative;width:100%;aspect-ratio:16/9;min-height:180px;overflow:hidden;border-radius:12px;background:#090b0a;isolation:isolate;}
+.exam-video-poster{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;}.exam-video-player{position:absolute;inset:0;z-index:1;width:100%;height:100%;}.exam-video-player iframe{display:block;width:100%;height:100%;border:0;}
+.exam-video-status{margin-bottom:10px;}.exam-video-progress{margin-top:11px;}.exam-video-progress-meta{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:12px;color:var(--muted);}
+.exam-video-progress-track{height:8px;overflow:hidden;border-radius:6px;background:var(--bg);}.exam-video-progress-bar{height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#059669,#34d399);transition:width .5s;}
+.exam-media-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:11px;}.exam-media-external{display:inline-flex;align-items:center;gap:5px;color:var(--pri);font-weight:800;text-decoration:none;}
+body.dark-mode .exam-media-panel{background:linear-gradient(145deg,#10251a,var(--card) 55%);}body.dark-mode .exam-image-fallback{background:#101312;}
+@media(max-width:640px){.exam-media-panel{padding:10px;border-radius:14px;}.exam-video-stage{min-height:150px;}.exam-media-caption{align-items:flex-start;}}
 
 /* result page */
 .result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
@@ -3510,6 +3523,7 @@ function startExam(){
 // ============================================================
 function renderExamQuestion(){
   var qs=S.currentTopicQs,idx=S.examCurQ,q=qs[idx];if(!q)return;
+  stopAllPolls();
   var qKey=String(q.id);
   var answered=Object.keys(S.examAnswers).length;
   var pct2=Math.round((idx+1)/qs.length*100);
@@ -3537,22 +3551,30 @@ function renderExamQuestion(){
     +'</div>';
   }).join('');
 
-  // Media: YouTube requires completion; images are displayed without a watch gate.
+  // Media: keep the YouTube preview visible after completion; images can be opened full-size.
   var vid='';
   if(hasVideo){
-    var ytUrl=ytEmbed;
-    ytUrl+=(ytUrl.indexOf('?')>-1?'&':'?')+'enablejsapi=1&rel=0&controls=1';
-    S._ytUrl=ytUrl;S._ytQid=qKey;
-    if(watched){
-      vid='<div class="alert alert-success" style="margin-bottom:14px;">✅ ดูวิดีโอครบแล้ว สามารถตอบคำถามได้</div>';
-    } else {
-      vid='<div class="alert alert-warn" id="vid-status-'+qKey+'" style="margin-bottom:10px;">⚠️ กรุณาดูวิดีโอให้จบก่อน — <strong>ห้าม Skip</strong></div>'
-        +'<div style="position:relative;padding-bottom:56.25%;height:0;border-radius:10px;overflow:hidden;background:#000;margin-bottom:10px;"><div id="yt-player-'+qKey+'" style="position:absolute;top:0;left:0;width:100%;height:100%;"></div></div>'
-        +'<div style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;"><span>⏱️ เวลาที่ดู</span><span id="yt-timer-'+qKey+'">0 วินาที / กำลังโหลด...</span></div>'
-        +'<div style="height:7px;background:var(--bg);border-radius:4px;overflow:hidden;"><div id="yt-prog-'+qKey+'" style="height:100%;width:0%;background:linear-gradient(90deg,#059669,#34d399);border-radius:4px;transition:width .6s;"></div></div></div>';
-    }
+    var videoId=(ytEmbed.split('/embed/')[1]||'').split('?')[0];
+    var thumbUrl='https://i.ytimg.com/vi/'+encodeURIComponent(videoId)+'/hqdefault.jpg';
+    var watchUrl='https://www.youtube.com/watch?v='+encodeURIComponent(videoId);
+    S._ytUrl=ytEmbed;S._ytQid=qKey;
+    var videoStatus=watched
+      ?'<div class="alert alert-success exam-video-status" id="vid-status-'+qKey+'">✅ ดูวิดีโอครบแล้ว สามารถตอบคำถามและเล่นซ้ำได้</div>'
+      :'<div class="alert alert-warn exam-video-status" id="vid-status-'+qKey+'">⚠️ กรุณาดูวิดีโอในหน้านี้ให้จบก่อนตอบ — ห้าม Skip</div>';
+    var videoProgress=watched?'':'<div class="exam-video-progress"><div class="exam-video-progress-meta"><span>⏱️ เวลาที่ดู</span><span id="yt-timer-'+qKey+'">0:00 / กำลังโหลด...</span></div><div class="exam-video-progress-track"><div class="exam-video-progress-bar" id="yt-prog-'+qKey+'"></div></div></div>';
+    vid='<figure class="exam-media-panel exam-video-card">'
+      +'<figcaption class="exam-media-heading"><span class="exam-media-icon">▶️</span><span><strong class="exam-media-title">วิดีโอ YouTube ประกอบข้อสอบ</strong><small class="exam-media-subtitle">เล่นวิดีโอในกรอบนี้เพื่อบันทึกเวลาในการรับชม</small></span></figcaption>'
+      +videoStatus
+      +'<div class="exam-video-stage"><img class="exam-video-poster" id="yt-poster-'+qKey+'" src="'+escA(thumbUrl)+'" alt="ภาพตัวอย่างวิดีโอ YouTube" loading="eager" decoding="async"><div class="exam-video-player" id="yt-player-'+qKey+'"></div></div>'
+      +videoProgress
+      +'<div class="exam-media-caption"><span>📺 วิดีโอจะแสดงในหน้านี้และยังเปิดดูซ้ำได้หลังตอบ</span><a class="exam-media-external hidden" id="yt-open-'+qKey+'" href="'+escA(watchUrl)+'" target="_blank" rel="noopener noreferrer">เปิดบน YouTube ↗</a></div>'
+      +'</figure>';
   } else if(hasImage){
-    vid='<div style="margin-bottom:14px;text-align:center;"><img src="'+escA(imageSrc)+'" alt="ภาพประกอบคำถาม" style="display:block;max-width:100%;max-height:55vh;margin:0 auto;object-fit:contain;border-radius:10px;"></div>';
+    vid='<figure class="exam-media-panel exam-image-card">'
+      +'<figcaption class="exam-media-heading"><span class="exam-media-icon">🖼️</span><span><strong class="exam-media-title">ภาพประกอบคำถาม</strong><small class="exam-media-subtitle">แตะภาพเพื่อเปิดดูขนาดเต็ม</small></span></figcaption>'
+      +'<a class="exam-image-link" id="exam-image-link" href="'+escA(imageSrc)+'" target="_blank" rel="noopener noreferrer" aria-label="เปิดภาพประกอบขนาดเต็มในแท็บใหม่"><img class="exam-question-image" id="exam-question-image" src="'+escA(imageSrc)+'" alt="ภาพประกอบคำถาม ข้อที่ '+(idx+1)+'" loading="eager" decoding="async"></a>'
+      +'<div class="exam-image-fallback hidden" id="exam-image-fallback">ไม่สามารถโหลดภาพตัวอย่างได้ กรุณาแจ้งผู้ดูแลระบบ</div>'
+      +'</figure>';
   }
 
   // Buttons
@@ -3587,7 +3609,14 @@ function renderExamQuestion(){
       +'</div>'
     +'</div>';
 
-  if(hasVideo&&!watched){setTimeout(function(){ytInit(qKey,S._ytUrl);},200);}
+  var examImage=$('exam-question-image');
+  if(examImage)examImage.addEventListener('error',function(){var link=$('exam-image-link'),fallback=$('exam-image-fallback');if(link)link.classList.add('hidden');if(fallback)fallback.classList.remove('hidden');});
+  var ytPoster=$('yt-poster-'+qKey);
+  if(ytPoster)ytPoster.addEventListener('error',function(){this.style.display='none';});
+  if(hasVideo){
+    setTimeout(function(){ytInit(qKey,S._ytUrl);},200);
+    setTimeout(function(){if(!S.ytPlayers[qKey]&&!S.videoWatched[qKey]){var status=$('vid-status-'+qKey),open=$('yt-open-'+qKey);if(status){status.className='alert alert-warn exam-video-status';status.textContent='โหลดตัวเล่น YouTube ไม่สำเร็จ สามารถเปิดวิดีโอบน YouTube ได้';}if(open)open.classList.remove('hidden');}},10000);
+  }
 }
 
 // ============================================================
@@ -3596,13 +3625,13 @@ function renderExamQuestion(){
 var YT_READY=false;
 (function(){if(window.YT&&window.YT.Player){YT_READY=true;return;}var t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);})();
 function onYouTubeIframeAPIReady(){YT_READY=true;if(S._pendingYT){var p=S._pendingYT;S._pendingYT=null;ytInit(p.qId,p.url);}}
-function ytInit(qId,url){if(!$('yt-player-'+qId))return;if(!YT_READY){S._pendingYT={qId:qId,url:url};return;}if(S.ytPlayers[qId])return;if(S.videoWatched[qId])return;if(!S.maxWatched[qId])S.maxWatched[qId]=0;var vid=url.split('/embed/')[1]||'';vid=vid.split('?')[0];if(!vid)return;S.ytPlayers[qId]=new YT.Player('yt-player-'+qId,{videoId:vid,playerVars:{rel:0,modestbranding:1,disablekb:1,iv_load_policy:3},events:{onReady:function(){if(S.pollTimers[qId])clearInterval(S.pollTimers[qId]);S.pollTimers[qId]=setInterval(function(){ytPoll(qId);},500);},onStateChange:function(e){if(e.data===YT.PlayerState.PLAYING)ytCheckSkip(qId);if(e.data===YT.PlayerState.ENDED)ytDone(qId);}}});}
+function ytInit(qId,url){if(!$('yt-player-'+qId))return;if(!YT_READY){S._pendingYT={qId:qId,url:url};return;}if(S.ytPlayers[qId])return;if(!S.videoWatched[qId]&&!S.maxWatched[qId])S.maxWatched[qId]=0;var vid=url.split('/embed/')[1]||'';vid=vid.split('?')[0];if(!vid)return;S.ytPlayers[qId]=new YT.Player('yt-player-'+qId,{videoId:vid,playerVars:{rel:0,modestbranding:1,disablekb:1,iv_load_policy:3,playsinline:1,controls:1,fs:1},events:{onReady:function(){var open=$('yt-open-'+qId);if(open)open.classList.add('hidden');if(!S.videoWatched[qId]){if(S.pollTimers[qId])clearInterval(S.pollTimers[qId]);S.pollTimers[qId]=setInterval(function(){ytPoll(qId);},500);}},onStateChange:function(e){if(e.data===YT.PlayerState.PLAYING)ytCheckSkip(qId);if(e.data===YT.PlayerState.ENDED)ytDone(qId);},onError:function(){var status=$('vid-status-'+qId),open=$('yt-open-'+qId);if(status&&!S.videoWatched[qId]){status.className='alert alert-warn exam-video-status';status.textContent='วิดีโอนี้ไม่สามารถเล่นในหน้าสอบได้ สามารถลองเปิดบน YouTube ได้';}if(open)open.classList.remove('hidden');}}});}
 function ytPoll(qId){var p=S.ytPlayers[qId];if(!p||typeof p.getCurrentTime!=='function')return;if(S.videoWatched[qId]){clearInterval(S.pollTimers[qId]);return;}try{var cur=p.getCurrentTime(),dur=p.getDuration();if(!dur||dur<=0)return;if(cur>S.maxWatched[qId]+2){ytRewind(qId);return;}if(cur>S.maxWatched[qId])S.maxWatched[qId]=cur;var ws=Math.floor(S.maxWatched[qId]),ts=Math.floor(dur),pct=Math.min(100,Math.round(S.maxWatched[qId]/dur*100));var te=$('yt-timer-'+qId),be=$('yt-prog-'+qId);if(te)te.textContent=fmtSec(ws)+' / '+fmtSec(ts)+'  ('+pct+'%)';if(be)be.style.width=pct+'%';if(S.maxWatched[qId]>=dur-2||pct>=98)ytDone(qId);}catch(e){}}
 function ytCheckSkip(qId){var p=S.ytPlayers[qId];if(!p||typeof p.getCurrentTime!=='function')return;if(S.videoWatched[qId])return;try{var cur=p.getCurrentTime();if(cur>S.maxWatched[qId]+2)ytRewind(qId);}catch(e){}}
 function ytRewind(qId){var p=S.ytPlayers[qId];if(!p||typeof p.seekTo!=='function')return;try{p.seekTo(Math.max(0,S.maxWatched[qId]-0.5),true);var el=$('vid-status-'+qId);if(el){el.className='alert alert-danger';el.innerHTML='🚫 ห้าม Skip! ระบบดึงวิดีโอกลับ';setTimeout(function(){if(el&&!S.videoWatched[qId]){el.className='alert alert-warn';el.innerHTML='⚠️ กรุณาดูวิดีโอให้จบก่อน &nbsp;|&nbsp; <strong>ห้าม Skip</strong>';}},2500);}}catch(e){}}
 function ytDone(qId){if(S.videoWatched[qId])return;if(S.pollTimers[qId]){clearInterval(S.pollTimers[qId]);delete S.pollTimers[qId];}S.videoWatched[qId]=true;var el=$('vid-status-'+qId);if(el){el.className='alert alert-success';el.innerHTML='✅ ดูวิดีโอครบแล้ว สามารถตอบคำถามได้';}var pg=$('yt-timer-'+qId);if(pg&&pg.parentElement&&pg.parentElement.parentElement)pg.parentElement.parentElement.style.display='none';document.querySelectorAll('.choice.locked').forEach(function(ch){ch.classList.remove('locked');});}
 function fmtSec(s){s=Math.max(0,s);var m=Math.floor(s/60),ss=s%60;return m+':'+(ss<10?'0':'')+ss;}
-function stopAllPolls(){Object.keys(S.pollTimers||{}).forEach(function(k){clearInterval(S.pollTimers[k]);});S.pollTimers={};}
+function stopAllPolls(){Object.keys(S.pollTimers||{}).forEach(function(k){clearInterval(S.pollTimers[k]);});S.pollTimers={};Object.keys(S.ytPlayers||{}).forEach(function(k){try{var p=S.ytPlayers[k];if(p&&typeof p.destroy==='function')p.destroy();}catch(e){}});S.ytPlayers={};S._pendingYT=null;}
 
 // ============================================================
 // selectAnswer
