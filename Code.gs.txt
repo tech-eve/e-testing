@@ -88,72 +88,38 @@ function getSpreadsheet() {
 // ============================================================
 function getInitialData(username, role) {
   try {
-    var ss = getSpreadsheet();
-
-    // 1. Config
-    var cfg    = _readConfig();
-    var limRaw = String(cfg["examLimits"] || "{}");
-    var limits = {};
-    try { limits = JSON.parse(limRaw); } catch(e2) {}
-    var scRaw = String(cfg["examScores"] || "{}");
-    var scores = {};
-    try { scores = JSON.parse(scRaw); } catch(e3) {}
+    var cfg = _readConfig();
+    var limits = {}, scores = {}, randomize = {};
+    try { limits = JSON.parse(String(cfg.examLimits || "{}")); } catch(e) {}
+    try { scores = JSON.parse(String(cfg.examScores || "{}")); } catch(e) {}
+    try { randomize = JSON.parse(String(cfg.examRandomize || "{}")); } catch(e) {}
+    var staff = _getStaffRecord(username);
+    var actualRole = staff && String(staff.role || "employee").toLowerCase() === "admin" ? "admin" : "employee";
     var examConfig = {
-      passPercent:  parseFloat(cfg["passPercent"]) || 70,
-      examOpen:     cfg["examOpen"] === true || String(cfg["examOpen"]).toLowerCase() === "true",
-      certEnabled:  cfg["certEnabled"] === true || String(cfg["certEnabled"]).toLowerCase() === "true",
-      certSlideId:  String(cfg["certSlideId"]  || DEFAULT_SLIDE_ID).trim(),
-      certFolderId: String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim(),
-      examLimits:    limits,
-      examScores:    scores,
-      maxViolations: parseInt(cfg["maxViolations"]) || 3
+      passPercent: parseFloat(cfg.passPercent) || 70,
+      examOpen: cfg.examOpen === true || String(cfg.examOpen).toLowerCase() === "true",
+      certEnabled: cfg.certEnabled === true || String(cfg.certEnabled).toLowerCase() === "true",
+      certSlideId: String(cfg.certSlideId || DEFAULT_SLIDE_ID).trim(),
+      certFolderId: String(cfg.certFolderId || DEFAULT_FOLDER_ID).trim(),
+      examLimits: limits, examScores: scores, examRandomize: randomize,
+      maxViolations: parseInt(cfg.maxViolations) || 3
     };
-
-    // 2. Questions (filter by brand for employee)
-    var qRes = (role === "employee") ? getQuestionsForUser(username) : getQuestions();
-    var questions = qRes.success ? qRes.data    : [];
-    var grouped   = qRes.success ? qRes.grouped : {};
-    var topics    = qRes.success ? qRes.topics  : [];
-
-    // 3. Employees (admin only — skip for employee to save time)
-    var employees = [];
-    if (role === "admin") {
-      var empRes = getEmployees();
-      employees = empRes.success ? empRes.data : [];
-    }
-
-    // 4. Database (admin only — large data, skip for employee)
-    var database = [];
-    if (role === "admin") {
-      var dbRes = getDatabase();
-      database = dbRes.success ? dbRes.data : [];
-    }
-
-    // 5. Passed exams + attempt counts (employee only)
-    var passed   = [];
-    var attempts = {};
-    if (role === "employee") {
+    var qRes = actualRole === "admin" ? getQuestionsForAdmin(username) : getQuestionsForUser(username);
+    var questions = qRes.success ? qRes.data : [];
+    var grouped = qRes.success ? qRes.grouped : {};
+    var topics = qRes.success ? qRes.topics : [];
+    var employees = [], database = [], passed = [], attempts = {};
+    if (actualRole === "admin") {
+      var empRes = getEmployees(); employees = empRes.success ? empRes.data : [];
+      var dbRes = getDatabase(); database = dbRes.success ? dbRes.data : [];
+    } else {
       var pRes = getPassedExams(username);
-      passed   = pRes.passed   || [];
-      attempts = pRes.attempts || {};
-      if (pRes.limits) limits = pRes.limits; // refresh limits from DB
+      passed = pRes.passed || []; attempts = pRes.attempts || {};
+      if (pRes.limits) limits = pRes.limits;
     }
-
-    return {
-      success:    true,
-      examConfig: examConfig,
-      questions:  questions,
-      grouped:    grouped,
-      topics:     topics,
-      employees:  employees,
-      database:   database,
-      passed:     passed,
-      attempts:   attempts,
-      limits:     limits
-    };
-  } catch(e) {
-    return { success: false, message: e.message };
-  }
+    return {success:true, examConfig:examConfig, questions:questions, grouped:grouped, topics:topics,
+      employees:employees, database:database, passed:passed, attempts:attempts, limits:limits};
+  } catch(e) { return {success:false, message:e.message}; }
 }
 
 function doGet(e) {
@@ -173,10 +139,11 @@ function doPost(e) {
       getInitialData:getInitialData, loginUserByIdentity:loginUserByIdentity,
       getEmployees:getEmployees, addEmployee:addEmployee, updateEmployee:updateEmployee, deleteEmployee:deleteEmployee,
       getQuestions:getQuestions, getQuestionsByTopic:getQuestionsByTopic, getQuestionsForUser:getQuestionsForUser,
-      getPassedExams:getPassedExams, addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
-      getExamConfig:getExamConfig,
+      getQuestionsForAdmin:getQuestionsForAdmin, getPassedExams:getPassedExams, startExamAttempt:startExamAttempt,
+      submitExamAttempt:submitExamAttempt, addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
+      getExamConfig:getExamConfig, saveExamRandomize:saveExamRandomize,
       saveExamLimits:saveExamLimits, saveExamScores:saveExamScores, saveExamConfig:saveExamConfig, saveCertConfig:saveCertConfig,
-      getDatabase:getDatabase, saveExamResult:saveExamResult, saveAnswerLog:saveAnswerLog,
+      getDatabase:getDatabase,
       getAnswerLogByUser:getAnswerLogByUser, getAnswerLogByExamAndUser:getAnswerLogByExamAndUser,
       getAnswerAnalysis:getAnswerAnalysis, getReportData:getReportData,
       generateCertificateForRow:generateCertificateForRow, searchCertificates:searchCertificates,
@@ -327,49 +294,65 @@ function deleteEmployee(username) {
 // ============================================================
 //  QUESTIONS
 // ============================================================
-function getQuestions() {
+function _getStaffRecord(username) {
+  var key = String(username || "").trim();
+  if (!key) return null;
+  var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || "").trim() === key) {
+      var allowed = [];
+      try { allowed = JSON.parse(String(rows[i][7] || "[]")); } catch(e) {}
+      return {username:key, name:String(rows[i][2] || "").trim(), branch:String(rows[i][3] || "").trim(),
+        branchcode:String(rows[i][4] || "").trim(), role:String(rows[i][5] || "employee").trim(),
+        brand:String(rows[i][6] || "").trim(), allowedTopics:allowed};
+    }
+  }
+  return null;
+}
+function _isAdmin(username) {
+  var staff = _getStaffRecord(username);
+  return !!staff && String(staff.role).toLowerCase() === "admin";
+}
+
+function _readQuestionData(includeAnswers) {
   try {
     var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
-    if (!sheet) return { success: false, data: [], grouped: {} };
-    var data = sheet.getDataRange().getValues();
-    var out     = [];
-    var grouped = {};
+    if (!sheet) return {success:false, data:[], grouped:{}, topics:[]};
+    var data = sheet.getDataRange().getValues(), out = [], grouped = {};
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
       if (!String(r[0]).trim() && !String(r[1]).trim() && !String(r[2]).trim()) continue;
       var title = String(r[0]).trim() || "ไม่มีหัวข้อ";
-      var q = {
-        title:        title,
-        id:           r[1] || i,
-        question:     String(r[2]).trim(),
-        opt1:         String(r[3]).trim(),
-        opt2:         String(r[4]).trim(),
-        opt3:         String(r[5]).trim(),
-        opt4:         String(r[6]).trim(),
-        answer:       parseInt(r[7]) || 1,
-        video_detail: String(r[8] || "").trim()
-      };
+      var q = {title:title, id:r[1] || i, question:String(r[2]).trim(), opt1:String(r[3]).trim(),
+        opt2:String(r[4]).trim(), opt3:String(r[5]).trim(), opt4:String(r[6]).trim(),
+        video_detail:String(r[8] || "").trim()};
+      if (includeAnswers) q.answer = parseInt(r[7], 10) || 1;
       out.push(q);
       if (!grouped[title]) grouped[title] = [];
       grouped[title].push(q);
     }
-    var topics = [];
-    var seen   = {};
-    out.forEach(function(q) {
-      if (!seen[q.title]) { seen[q.title] = true; topics.push(q.title); }
-    });
-    return { success: true, data: out, grouped: grouped, topics: topics };
-  } catch(e) { return { success: false, data: [], grouped: {}, topics: [], message: e.message }; }
+    var topics = [], seen = {};
+    out.forEach(function(q){if(!seen[q.title]){seen[q.title]=true;topics.push(q.title);}});
+    return {success:true,data:out,grouped:grouped,topics:topics};
+  } catch(e) { return {success:false,data:[],grouped:{},topics:[],message:e.message}; }
 }
-
+function getQuestions() { return _readQuestionData(false); }
+function getQuestionsForAdmin(username) {
+  if (!_isAdmin(username)) return {success:false,data:[],grouped:{},topics:[],message:"ไม่มีสิทธิ์ดูเฉลย"};
+  return _readQuestionData(true);
+}
 function getQuestionsByTopic(title) {
   try {
-    var res = getQuestions();
+    var res = _readQuestionData(false);
     if (!res.success) return res;
-    var qs = (res.grouped[title] || []);
-    return { success: true, data: qs, count: qs.length };
-  } catch(e) { return { success: false, data: [], message: e.message }; }
+    var qs = res.grouped[title] || [];
+    return {success:true,data:qs,count:qs.length};
+  } catch(e) { return {success:false,data:[],message:e.message}; }
 }
+
+
 
 // ============================================================
 //  BRAND FILTER — กรองหัวข้อให้เหมาะกับ brand ของ user
@@ -400,7 +383,7 @@ function getQuestionsForUser(username) {
         }
       }
     }
-    var res = getQuestions();
+    var res = _readQuestionData(false);
     if (!res.success) return res;
 
     var filteredTopics;
@@ -466,12 +449,17 @@ function updateQuestion(q) {
   try {
     var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
     if (!sheet) return { success: false, message: "ไม่พบชีท Question" };
+    if (!q || q.id === undefined || q.id === null || !String(q.id).trim()) return { success:false,message:"ไม่พบรหัสข้อสอบ" };
+    var answer = Number(q.answer);
+    if (answer % 1 !== 0 || answer < 1 || answer > 4) return {success:false,message:"เฉลยต้องเป็นตัวเลือก 1–4"};
     var data = sheet.getDataRange().getValues();
+    var targetId = String(q.id).trim();
     for (var i = 1; i < data.length; i++) {
-      if (String(data[i][1]).trim() === String(q.id).trim()) {
+      var rowId = String(data[i][1] || i).trim();
+      if (rowId === targetId) {
         sheet.getRange(i+1,1,1,9).setValues([[
           q.title || String(data[i][0]).trim(),
-          q.id, q.question, q.opt1, q.opt2, q.opt3, q.opt4, q.answer, q.video_detail||""
+          data[i][1] || q.id, q.question, q.opt1, q.opt2, q.opt3, q.opt4, answer, q.video_detail||""
         ]]);
         return { success: true };
       }
@@ -545,6 +533,7 @@ function getExamConfig() {
       certFolderId: String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim(),
       examLimits:    limits,
       examScores:    scores,
+      examRandomize: (function(){try{return JSON.parse(String(cfg["examRandomize"]||"{}"));}catch(e){return {};}})(),
       maxViolations: parseInt(cfg["maxViolations"]) || 3
     };
   } catch(e) {
@@ -568,6 +557,16 @@ function saveExamScores(scores) {
   } catch(e) { return { success: false, message: e.message }; }
 }
 
+function saveExamRandomize(adminUsername, randomize) {
+  if (!_isAdmin(adminUsername)) return {success:false,message:"ไม่มีสิทธิ์แก้ไขการตั้งค่า"};
+  try {
+    var clean = {};
+    Object.keys(randomize || {}).forEach(function(k){ if (randomize[k] === true) clean[k] = true; });
+    _upsertConfig("examRandomize", JSON.stringify(clean));
+    return {success:true};
+  } catch(e) { return {success:false,message:e.message}; }
+}
+
 function saveExamConfig(cfg) {
   try {
     _upsertConfig("passPercent",    cfg.passPercent);
@@ -589,24 +588,6 @@ function saveCertConfig(certCfg) {
 // ============================================================
 //  DATABASE
 // ============================================================
-function _ensureDbHeaders(sheet) {
-  var lastCol = sheet.getLastColumn() || 13;
-  var hdr = sheet.getRange(1,1,1,Math.max(lastCol,13)).getValues()[0];
-  if (!hdr[0]  || hdr[0]  === "") sheet.getRange(1,1).setValue("id");
-  if (!hdr[1]  || hdr[1]  === "") sheet.getRange(1,2).setValue("name");
-  if (!hdr[2]  || hdr[2]  === "") sheet.getRange(1,3).setValue("username");
-  if (!hdr[3]  || hdr[3]  === "") sheet.getRange(1,4).setValue("branch");
-  if (!hdr[4]  || hdr[4]  === "") sheet.getRange(1,5).setValue("branchcode");
-  if (!hdr[5]  || hdr[5]  === "") sheet.getRange(1,6).setValue("score");
-  if (!hdr[6]  || hdr[6]  === "") sheet.getRange(1,7).setValue("percent");
-  if (!hdr[7]  || hdr[7]  === "") sheet.getRange(1,8).setValue("status");
-  if (!hdr[8]  || hdr[8]  === "") sheet.getRange(1,9).setValue("date");
-  if (!hdr[9]  || hdr[9]  === "") sheet.getRange(1,10).setValue("time");
-  if (!hdr[10] || hdr[10] === "") sheet.getRange(1,11).setValue("examTitle");
-  if (!hdr[11] || hdr[11] === "") sheet.getRange(1,12).setValue("certUrl");
-  if (!hdr[12] || hdr[12] === "") sheet.getRange(1,13).setValue("certFileId");
-}
-
 function getDatabase() {
   try {
     var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
@@ -666,59 +647,142 @@ function getDatabase() {
   } catch(e) { return { success: false, data: [], message: e.message }; }
 }
 
-function saveExamResult(result) {
-  try {
-    var ss    = getSpreadsheet();
-    var sheet = ss.getSheetByName(SHEET_DATABASE);
-    if (!sheet) {
-      sheet = ss.insertSheet(SHEET_DATABASE);
-      sheet.appendRow(["id","name","username","branch","branchcode","score","percent","status","date","time","examTitle","certUrl","certFileId"]);
-    }
-    _ensureDbHeaders(sheet);
-    // ★ ไม่ต้อง setNumberFormat เพราะ percent เก็บเป็นตัวเลขล้วน (95 ไม่ใช่ "95%")
-    var now     = new Date();
-    var dateStr = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
-    var timeStr = Utilities.formatDate(now, Session.getScriptTimeZone(), "HH:mm");
-    var nextId  = sheet.getLastRow();
-    var newRow  = nextId + 1;
-
-    // ★ score = rawScore (คะแนนจริง) ถ้ามี, fallback เป็น percent ตัวเลข
-    var scoreVal = (result.rawScore !== undefined && result.rawScore !== null)
-                   ? result.rawScore
-                   : (parseFloat(result.score) || 0);
-
-    // ★ เก็บ percent เป็นตัวเลขล้วน (เช่น 95) ไม่ใช่ "95%"
-    // เพื่อป้องกัน Google Sheets แปลง "95%" → 0.95 โดยอัตโนมัติ
-    var pctNum = parseFloat(String(result.percent||"0").replace(/%/g,"")) || 0;
-    // ถ้า percent ส่งมาเป็น decimal เช่น 0.95 ให้คูณ 100
-    if (pctNum > 0 && pctNum <= 1) pctNum = Math.round(pctNum * 100);
-    pctNum = Math.round(pctNum); // ตัดทศนิยม
-
-    sheet.appendRow([
-      nextId, result.name, result.username, result.branch, result.branchcode,
-      scoreVal, pctNum, result.status, dateStr, timeStr,
-      result.examTitle || "",
-      "", ""
-    ]);
-    var certUrl = "";
-    var cfg     = _readConfig();
-    var certOn  = cfg["certEnabled"] === true || String(cfg["certEnabled"]).toLowerCase() === "true";
-    if (certOn && result.status === "ผ่าน") {
-      var cr = _generateCert({
-        rowIndex:   newRow,
-        name:       result.name,
-        username:   result.username,
-        branch:     result.branch,
-        branchcode: result.branchcode,
-        percent:    result.percent,
-        date:       dateStr,
-        examTitle:  result.examTitle || ""
-      });
-      if (cr.success) certUrl = cr.url;
-    }
-    return { success: true, certUrl: certUrl };
-  } catch(e) { return { success: false, message: e.message }; }
+function _attemptSecret() {
+  var props = PropertiesService.getScriptProperties();
+  var secret = props.getProperty("EXAM_SIGNING_SECRET");
+  if (!secret) { secret = Utilities.getUuid() + Utilities.getUuid(); props.setProperty("EXAM_SIGNING_SECRET", secret); }
+  return secret;
 }
+function _b64url(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, ""); }
+function _attemptSignature(encodedPayload) {
+  return _b64url(Utilities.computeHmacSha256Signature(encodedPayload, _attemptSecret(), Utilities.Charset.UTF_8));
+}
+function _makeAttemptToken(claims) {
+  var encoded = _b64url(Utilities.newBlob(JSON.stringify(claims), "application/json").getBytes());
+  return encoded + "." + _attemptSignature(encoded);
+}
+function _readAttemptToken(token) {
+  var parts = String(token || "").split(".");
+  if (parts.length !== 2 || !_constantTimeEqual(parts[1], _attemptSignature(parts[0]))) throw new Error("รหัสการสอบไม่ถูกต้อง");
+  var encoded = parts[0]; while (encoded.length % 4) encoded += "=";
+  var claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(encoded)).getDataAsString("UTF-8"));
+  if (!claims || !claims.uid || !claims.title || !Array.isArray(claims.ids) || !claims.ids.length ||
+      !claims.nonce || Number(claims.exp) < Date.now()) throw new Error("รหัสการสอบหมดอายุหรือไม่ถูกต้อง");
+  return claims;
+}
+function _constantTimeEqual(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  var diff = 0; for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function _shuffleInPlace(items) {
+  for (var i = items.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+  }
+  return items;
+}
+function startExamAttempt(username, examTitle) {
+  try {
+    var staff = _getStaffRecord(username);
+    if (!staff) return {success:false,message:"ไม่พบผู้ใช้ กรุณาเข้าสู่ระบบใหม่"};
+    var cfg = _readConfig();
+    if (!(cfg.examOpen === true || String(cfg.examOpen).toLowerCase() === "true")) return {success:false,message:"ขณะนี้ปิดการสอบ"};
+    var userQuestions = getQuestionsForUser(username);
+    if (!userQuestions.success || userQuestions.topics.indexOf(String(examTitle)) < 0)
+      return {success:false,message:"คุณไม่มีสิทธิ์เข้าสอบหัวข้อนี้"};
+    var previous = getPassedExams(username), limits = previous.limits || {};
+    if ((previous.passed || []).indexOf(examTitle) > -1) return {success:false,message:"คุณผ่านหัวข้อนี้แล้ว"};
+    var limit = parseInt(limits[examTitle], 10) || 0, used = parseInt((previous.attempts || {})[examTitle], 10) || 0;
+    if (limit > 0 && used >= limit) return {success:false,message:"คุณใช้สิทธิ์สอบหัวข้อนี้ครบแล้ว"};
+    var qs = (userQuestions.grouped[examTitle] || []).slice();
+    if (!qs.length) return {success:false,message:"ไม่พบข้อสอบในหัวข้อนี้"};
+    var randomize = {}; try { randomize = JSON.parse(String(cfg.examRandomize || "{}")); } catch(e) {}
+    if (randomize[examTitle] === true) _shuffleInPlace(qs);
+    var now = Date.now();
+    var claims = {uid:staff.username,title:String(examTitle),ids:qs.map(function(q){return String(q.id);}),
+      issued:now,exp:now + 6*60*60*1000,nonce:Utilities.getUuid().replace(/-/g, "")};
+    return {success:true,attemptToken:_makeAttemptToken(claims),questions:qs,randomized:randomize[examTitle] === true};
+  } catch(e) { return {success:false,message:e.message}; }
+}
+function _ensureDbHeaders(sheet) {
+  var lastCol = sheet.getLastColumn() || 14;
+  var hdr = sheet.getRange(1,1,1,Math.max(lastCol,14)).getValues()[0];
+  var names = ["id","name","username","branch","branchcode","score","percent","status","date","time","examTitle","certUrl","certFileId","attemptId"];
+  for (var i=0;i<names.length;i++) if (!hdr[i]) sheet.getRange(1,i+1).setValue(names[i]);
+}
+function _saveExamResultTrusted(result, attemptId) {
+  var ss = getSpreadsheet(), sheet = ss.getSheetByName(SHEET_DATABASE);
+  if (!sheet) { sheet = ss.insertSheet(SHEET_DATABASE); sheet.appendRow(["id","name","username","branch","branchcode","score","percent","status","date","time","examTitle","certUrl","certFileId","attemptId"]); }
+  _ensureDbHeaders(sheet);
+  var now = new Date(), dateStr = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd"), timeStr = Utilities.formatDate(now, Session.getScriptTimeZone(), "HH:mm");
+  var nextId = sheet.getLastRow(), rowIndex = nextId + 1;
+  sheet.appendRow([nextId,result.name,result.username,result.branch,result.branchcode,result.score,result.percent,result.status,dateStr,timeStr,result.examTitle,"","",attemptId]);
+  var certUrl = "", cfg = _readConfig(), certOn = cfg.certEnabled === true || String(cfg.certEnabled).toLowerCase() === "true";
+  if (certOn && result.status === "ผ่าน") {
+    try { var cr = _generateCert({rowIndex:rowIndex,name:result.name,username:result.username,branch:result.branch,
+      branchcode:result.branchcode,percent:result.percent+"%",date:dateStr,examTitle:result.examTitle}); if (cr.success) certUrl = cr.url; } catch(e) {}
+  }
+  return {success:true,certUrl:certUrl};
+}
+function submitExamAttempt(payload) {
+  var lock = LockService.getScriptLock(), locked = false;
+  try {
+    payload = payload || {};
+    var claims = _readAttemptToken(payload.attemptToken);
+    var staff = _getStaffRecord(claims.uid);
+    if (!staff) return {success:false,message:"ไม่พบผู้ใช้สำหรับ attempt นี้"};
+    var answers = payload.answers || {}, answerKeys = Object.keys(answers), expected = claims.ids;
+    if (answerKeys.length !== expected.length) return {success:false,message:"จำนวนคำตอบไม่ตรงกับข้อสอบ"};
+    var submitted = {};
+    answerKeys.forEach(function(k){ submitted[String(k)] = parseInt(answers[k],10); });
+    for (var i=0;i<expected.length;i++) {
+      var id = String(expected[i]);
+      if (!Object.prototype.hasOwnProperty.call(submitted,id) || submitted[id] < 1 || submitted[id] > 4 || isNaN(submitted[id]))
+        return {success:false,message:"คำตอบไม่ครบหรือไม่ถูกต้อง"};
+    }
+    var all = _readQuestionData(true);
+    if (!all.success) return {success:false,message:"อ่านข้อมูลข้อสอบไม่สำเร็จ"};
+    var byId = {};
+    (all.grouped[claims.title] || []).forEach(function(q){byId[String(q.id)] = q;});
+    var correct = 0, logAnswers = [];
+    for (var qn=0; qn<expected.length; qn++) {
+      var qid = String(expected[qn]), q = byId[qid];
+      if (!q) return {success:false,message:"ชุดข้อสอบมีการเปลี่ยนแปลง กรุณาเริ่มสอบใหม่"};
+      var selected = submitted[qid], isRight = selected === Number(q.answer);
+      if (isRight) correct++;
+      var opts = [q.opt1,q.opt2,q.opt3,q.opt4];
+      logAnswers.push({qId:qid,question:q.question,selected:selected,
+        selectedText:"ข้อ "+selected+": "+(opts[selected-1]||""),correctNum:q.answer,
+        correctText:"ข้อ "+q.answer+": "+(opts[q.answer-1]||""),isRight:isRight});
+    }
+    lock.waitLock(15000); locked = true;
+    var db = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (db && db.getLastRow() > 1) {
+      var lastCol = db.getLastColumn(), rows = db.getRange(2,1,db.getLastRow()-1,Math.max(14,lastCol)).getValues();
+      for (var d=0; d<rows.length; d++) if (String(rows[d][13] || "") === claims.nonce)
+        return {success:false,message:"attempt นี้ถูกส่งไปแล้ว"};
+    }
+    var cfg = _readConfig(), passPercent = parseFloat(cfg.passPercent) || 70;
+    var passed = correct / expected.length * 100 >= passPercent;
+    var pct = Math.round(correct / expected.length * 100);
+    var scoreMap = {}; try { scoreMap = JSON.parse(String(cfg.examScores || "{}")); } catch(e) {}
+    var pointPerQ = parseFloat(scoreMap[claims.title]) || 0;
+    var score = pointPerQ > 0 ? Math.round(correct * pointPerQ * 10) / 10 : pct;
+    var status = passed ? "ผ่าน" : "ไม่ผ่าน";
+    var result = {name:staff.name,username:staff.username,branch:staff.branch,branchcode:staff.branchcode,
+      score:score,percent:pct,status:status,examTitle:claims.title};
+    var saved = _saveExamResultTrusted(result, claims.nonce);
+    var log = {username:staff.username,name:staff.name,branch:staff.branch,branchcode:staff.branchcode,
+      examTitle:claims.title,status:status,percent:pct+"%",answers:logAnswers};
+    var logSaved = _saveAnswerLogTrusted(log);
+    return {success:true,score:score,percent:pct,status:status,correctCount:correct,total:expected.length,
+      pointPerQuestion:pointPerQ,scoreLabel:pointPerQ>0?(score+" / "+(expected.length*pointPerQ)+" คะแนน"):(pct+"%"),
+      passPercent:passPercent,certUrl:saved.certUrl || "",answerLogSaved:!!logSaved.success};
+  } catch(e) { return {success:false,message:e.message || String(e)}; }
+  finally { if (locked) lock.releaseLock(); }
+}
+function saveExamResult() { return {success:false,message:"ปิดใช้งานแล้ว กรุณาส่งผลผ่าน submitExamAttempt"}; }
 
 // ============================================================
 //  ★ NEW: ANSWER LOG — ชีท "Save"
@@ -739,7 +803,7 @@ function saveExamResult(result) {
  *   answers: [ { qId, question, selected, selectedText, correctNum, correctText, isRight } ]
  * }
  */
-function saveAnswerLog(logData) {
+function _saveAnswerLogTrusted(logData) {
   try {
     var ss    = getSpreadsheet();
     var sheet = ss.getSheetByName(SHEET_SAVE);
@@ -817,7 +881,8 @@ function saveAnswerLog(logData) {
  * getAnswerLogByUser — ดึง log คำตอบของ user คนเดียว
  * ส่งคืน array ของ log พร้อม answers parsed
  */
-function getAnswerLogByUser(username) {
+function getAnswerLogByUser(adminUsername, username) {
+  if (!_isAdmin(adminUsername)) return {success:false,data:[],message:"ไม่มีสิทธิ์ดูประวัติคำตอบ"};
   try {
     var sheet = getSpreadsheet().getSheetByName(SHEET_SAVE);
     if (!sheet || sheet.getLastRow() < 2) return { success: true, data: [] };
@@ -864,7 +929,8 @@ function getAnswerLogByUser(username) {
 /**
  * getAnswerLogByExamAndUser — ดึง log ล่าสุดของ user + examTitle
  */
-function getAnswerLogByExamAndUser(username, examTitle) {
+function getAnswerLogByExamAndUser(adminUsername, username, examTitle) {
+  if (!_isAdmin(adminUsername)) return {success:false,data:null,message:"ไม่มีสิทธิ์ดูประวัติคำตอบ"};
   try {
     var sheet = getSpreadsheet().getSheetByName(SHEET_SAVE);
     if (!sheet || sheet.getLastRow() < 2) return { success: true, data: null };

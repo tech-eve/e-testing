@@ -732,7 +732,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .exm-stat small{font-size:11px;color:var(--muted);}
 .exm-section{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px;}
 .exm-section-title{font-size:14.5px;font-weight:800;color:var(--navy);margin-bottom:14px;}
-.exm-setting-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.exm-setting-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
 .exm-setting{background:var(--bg);border-radius:12px;padding:14px;}
 .exm-setting-label{font-size:13px;font-weight:700;color:var(--navy);}
 .exm-setting-desc{font-size:11px;color:var(--muted);margin:2px 0 10px;min-height:15px;}
@@ -1269,8 +1269,8 @@ body.dark-mode .tbl tr:hover td{background:#1f2623;}
       <input type="hidden" id="qf-answer" value="1">
     </div>
     <div class="fg">
-      <label class="lbl">🎬 YouTube URL (ไม่บังคับ)</label>
-      <input class="inp" id="qf-video" placeholder="https://www.youtube.com/watch?v=...">
+      <label class="lbl">🖼️ สื่อประกอบ: YouTube หรือ URL ภาพ (ไม่บังคับ)</label>
+      <input class="inp" id="qf-video" placeholder="ลิงก์ YouTube หรือ URL รูปภาพ เช่น https://example.com/image.jpg">
       <div id="qf-video-preview" style="margin-top:10px;"></div>
     </div>
     <div class="modal-footer">
@@ -1318,6 +1318,14 @@ body.dark-mode .tbl tr:hover td{background:#1f2623;}
             <div class="exm-setting-label">✅ เกณฑ์ผ่าน</div>
             <div class="exm-setting-desc">ใช้ร่วมกันทุกชุดข้อสอบ</div>
             <div class="exm-pass-pill" id="exm-pass-pill">🎯 70%</div>
+          </div>
+          <div class="exm-setting">
+            <div class="exm-setting-label">🔀 สุ่มลำดับข้อสอบ</div>
+            <div class="exm-setting-desc">ตั้งค่าแยกตามชุด · ค่าเริ่มต้นปิด</div>
+            <label style="display:flex;align-items:center;gap:9px;min-height:42px;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer;">
+              <input id="exm-randomize" type="checkbox" style="width:19px;height:19px;accent-color:var(--pri);">
+              <span>เปิดการสุ่ม</span>
+            </label>
           </div>
         </div>
       </div>
@@ -1428,12 +1436,12 @@ var BRANDS = ['Samsung','Vivo','Honor','AIS','Oppo','Realme','Xiaomi','Infinix',
 
 var S = {
   user:null, employees:[], questions:[], database:[],
-  examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, maxViolations:3 },
+  examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, examScores:{}, examRandomize:{}, maxViolations:3 },
   examAttempts: {},   // { examTitle: count } ของ user ปัจจุบัน
   editingEmp:null, editingQ:null,
   examAnswers:{}, examCurQ:0, videoWatched:{},
   ytPlayers:{}, maxWatched:{}, pollTimers:{},
-  examInProgress:false, violations:0,
+  examInProgress:false, submittingExam:false, examAttemptToken:null, violations:0,
   _pendingYT:null, _ytUrl:'', _ytQid:0,
   topics:[], grouped:{},
   selectedTopic:null, currentTopicQs:[],
@@ -1859,6 +1867,7 @@ function loadAllData(cb){
           certFolderId:  r.examConfig.certFolderId || '',
           examLimits:    r.examConfig.examLimits   || {},
           examScores:    r.examConfig.examScores   || {},
+          examRandomize: r.examConfig.examRandomize || {},
           maxViolations: r.examConfig.maxViolations || 3
         };
       }
@@ -2604,7 +2613,7 @@ function renderExamManage(){
 // ---------- stats per exam pack ----------
 function examTopicStats(title){
   var qs=S.grouped[title]||[];
-  var videos=qs.filter(function(q){return q.video_detail&&q.video_detail.trim();}).length;
+  var mediaCount=qs.filter(function(q){return q.video_detail&&q.video_detail.trim();}).length;
   var attempts=0,passed=0,sum=0;
   (S.database||[]).forEach(function(d){
     if(String(d.examTitle||'')!==title) return;
@@ -2613,7 +2622,7 @@ function examTopicStats(title){
     var n=parseFloat(String(d.percent||'0').replace(/%/g,''));
     if(!isNaN(n)){ if(n>0&&n<=1) n=n*100; sum+=n; }
   });
-  return {qCount:qs.length,videos:videos,attempts:attempts,passed:passed,
+  return {qCount:qs.length,mediaCount:mediaCount,attempts:attempts,passed:passed,
     passRate:attempts?Math.round(passed/attempts*100):0,
     avg:attempts?Math.round(sum/attempts):0};
 }
@@ -2664,7 +2673,7 @@ function renderExamCards(){
   grid.innerHTML=topics.map(function(t){
     var s=examTopicStats(t),st=examTopicStatus(s.qCount);
     var lim=parseInt(limits[t])||0,spq=parseFloat(scores[t])||0;
-    var desc=s.qCount+' คำถาม'+(s.videos?' · 🎬 '+s.videos+' ข้อมีวิดีโอ':'')+' · ผู้เข้าสอบ '+s.attempts+' คน';
+    var desc=s.qCount+' คำถาม'+(s.mediaCount?' · 🖼️ '+s.mediaCount+' ข้อมีสื่อ':'')+' · ผู้เข้าสอบ '+s.attempts+' คน';
     var scoring=spq>0?'🎯 ข้อละ '+spq+' คะแนน':'📊 คะแนนเป็นเปอร์เซ็นต์';
     var rateTxt=s.attempts?' · อัตราผ่าน '+s.passRate+'%':'';
     return '<article class="exm-card is-'+st.cls+'">'
@@ -2704,7 +2713,7 @@ function renderTopicModal(){
   var limits=S.examConfig.examLimits||{},scores=S.examConfig.examScores||{};
   $('exm-modal-title').textContent=t;
   $('exm-modal-icon').textContent=st.cls==='empty'?'📂':'📘';
-  $('exm-modal-sub').innerHTML='<span class="exm-status '+st.cls+'" style="margin-right:6px;">'+st.text+'</span>'+s.qCount+' คำถาม · '+s.videos+' ข้อมีวิดีโอ';
+  $('exm-modal-sub').innerHTML='<span class="exm-status '+st.cls+'" style="margin-right:6px;">'+st.text+'</span>'+s.qCount+' คำถาม · '+s.mediaCount+' ข้อมีสื่อ';
   $('exm-modal-stats').innerHTML=
     '<div class="exm-stat"><b>'+s.qCount+'</b><small>จำนวนข้อ</small></div>'
     +'<div class="exm-stat"><b>'+s.attempts+'</b><small>ผู้เข้าสอบ</small></div>'
@@ -2712,6 +2721,7 @@ function renderTopicModal(){
     +'<div class="exm-stat"><b>'+(s.attempts?s.avg+'%':'-')+'</b><small>คะแนนเฉลี่ย</small></div>';
   $('exm-limit').value=parseInt(limits[t])||0;
   $('exm-score').value=parseFloat(scores[t])||0;
+  $('exm-randomize').checked=(S.examConfig.examRandomize||{})[t]===true;
   updateExmScoreDesc();
   $('exm-pass-pill').textContent='🎯 '+(parseInt(S.examConfig.passPercent)||70)+'%';
   renderTopicQuestions();
@@ -2739,18 +2749,21 @@ function saveTopicSettings(){
     scores[x]=parseFloat((S.examConfig.examScores||{})[x])||0;
   });
   limits[t]=lim; scores[t]=spq;
+  var randomize=Object.assign({},S.examConfig.examRandomize||{});
+  if($("exm-randomize").checked) randomize[t]=true; else delete randomize[t];
   showGlobalLoading('กรุณารอสักครู่','กำลังบันทึกการตั้งค่าชุดข้อสอบ...');
   google.script.run.withSuccessHandler(function(r){
     if(!r||!r.success){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',r?r.message:'','error');return;}
     google.script.run.withSuccessHandler(function(r2){
-      hideGlobalLoading();
-      if(r2&&r2.success){
-        S.examConfig.examLimits=limits; S.examConfig.examScores=scores;
-        showToast('บันทึกข้อมูลเรียบร้อย','บันทึกการตั้งค่าชุด “'+t+'” สำเร็จ','success');
-        renderExamCards(); renderTopicModal();
-      } else {
-        showToast('เกิดข้อผิดพลาด',r2?r2.message:'','error');
-      }
+      if(!r2||!r2.success){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',r2?r2.message:'','error');return;}
+      google.script.run.withSuccessHandler(function(r3){
+        hideGlobalLoading();
+        if(r3&&r3.success){
+          S.examConfig.examLimits=limits; S.examConfig.examScores=scores; S.examConfig.examRandomize=randomize;
+          showToast('บันทึกข้อมูลเรียบร้อย','บันทึกการตั้งค่าชุด “'+t+'” สำเร็จ','success');
+          renderExamCards(); renderTopicModal();
+        } else showToast('เกิดข้อผิดพลาด',r3?r3.message:'','error');
+      }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamRandomize(S.user.username,randomize);
     }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamScores(scores);
   }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamLimits(limits);
 }
@@ -2838,14 +2851,14 @@ function renderTopicQuestions(){
     return;
   }
   cont.innerHTML=qs.map(function(q,i){
-    var hasV=q.video_detail&&q.video_detail.trim();
+    var hasMedia=q.video_detail&&q.video_detail.trim();
     var opts=[q.opt1,q.opt2,q.opt3,q.opt4].map(function(o,oi){
       var n=oi+1,ok=n===parseInt(q.answer);
       return '<div class="q-opt'+(ok?' correct':'')+'"><div class="q-opt-num">'+n+'</div><span>'+(o?escH(o):'(ว่าง)')+'</span>'+(ok?'<span style="margin-left:auto">✅</span>':'')+'</div>';
     }).join('');
     return '<div class="q-card"><div class="q-card-head"><div class="q-num-badge">'+(i+1)+'</div><div class="q-question-text">'+escH(q.question)+'</div></div>'
       +'<div class="q-card-body"><div class="q-opts">'+opts+'</div></div>'
-      +'<div class="q-card-foot"><span class="q-video-tag'+(hasV?' has':'')+'">'+(hasV?'🎬 มีวิดีโอ':'📹 ไม่มีวิดีโอ')+'</span>'
+      +'<div class="q-card-foot"><span class="q-video-tag'+(hasMedia?' has':'')+'">'+(hasMedia?'🖼️ มีสื่อประกอบ':'ไม่มีสื่อประกอบ')+'</span>'
       +'<div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" type="button" data-action="edit-q" data-qid="'+escA(q.id)+'">✏️ แก้ไข</button>'
       +'<button class="btn btn-danger btn-sm" type="button" data-action="del-q" data-qid="'+escA(q.id)+'">🗑️</button></div></div></div>';
   }).join('');
@@ -2872,10 +2885,12 @@ function openAddQuestionModal(topic){S.editingQ=null;$('modal-q-title').textCont
 function openEditQuestionModal(qId){var q=S.questions.find(function(x){return String(x.id)===String(qId);});if(!q)return;S.editingQ=qId;$('modal-q-title').textContent='✏️ แก้ไขข้อสอบ';$('qf-id').value=q.id;$('qf-title').value=q.title||'';$('qf-question').value=q.question;$('qf-opt1').value=q.opt1;$('qf-opt2').value=q.opt2;$('qf-opt3').value=q.opt3;$('qf-opt4').value=q.opt4;$('qf-video').value=q.video_detail||'';selectCorrectAns(parseInt(q.answer)||1);previewQVideo();$('topic-datalist').innerHTML=S.topics.map(function(t){return '<option value="'+escH(t)+'">'+escH(t)+'</option>';}).join('');$('modal-question').classList.remove('hidden');}
 function closeQuestionModal(){$('modal-question').classList.add('hidden');$('qf-video-preview').innerHTML='';}
 function selectCorrectAns(n){$('qf-answer').value=n;[1,2,3,4].forEach(function(i){var b=$('ans-btn-'+i);if(b)b.className='ans-btn'+(i===n?' selected':'');});}
-function previewQVideo(){var url=$('qf-video').value.trim(),pre=$('qf-video-preview');if(!url){pre.innerHTML='';return;}var e=toEmbed(url);pre.innerHTML=e?'<div style="position:relative;padding-bottom:40%;height:0;border-radius:8px;overflow:hidden;background:#000;"><iframe src="'+e+'" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;" allowfullscreen></iframe></div>':'<div class="alert alert-warn">⚠️ URL ไม่ถูกต้อง</div>';}
-function toEmbed(url){if(!url)return'';if(url.indexOf('/embed/')>-1)return url;var m=url.match(/youtu\.be\/([^?&]+)/);if(m)return'https://www.youtube.com/embed/'+m[1];var m2=url.match(/[?&]v=([^&]+)/);if(m2)return'https://www.youtube.com/embed/'+m2[1];return'';}
+function previewQVideo(){var url=$('qf-video').value.trim(),pre=$('qf-video-preview');if(!url){pre.innerHTML='';return;}var e=toEmbed(url),img=toImageSrc(url);if(e){pre.innerHTML='<div style="position:relative;padding-bottom:40%;height:0;border-radius:8px;overflow:hidden;background:#000;"><iframe src="'+escA(e)+'" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;" allowfullscreen></iframe></div>';return;}if(img){pre.innerHTML='<img src="'+escA(img)+'" alt="ภาพตัวอย่าง" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:8px;">';return;}pre.innerHTML='<div class="alert alert-warn">⚠️ กรุณาใส่ URL ของ YouTube หรือรูปภาพ (http/https)</div>';}
+function toEmbed(url){url=String(url||'').trim();if(!url)return'';if(/youtube(?:-nocookie)?\.com\/embed\//i.test(url))return url;var m=url.match(/youtu\.be\/([^?&]+)/i);if(m)return'https://www.youtube.com/embed/'+m[1];var m2=url.match(/[?&]v=([^&]+)/i);if(m2&&/youtube\.com/i.test(url))return'https://www.youtube.com/embed/'+m2[1];return'';}
+function toImageSrc(url){url=String(url||'').trim();if(!/^https?:\/\/[^\s]+$/i.test(url))return'';var drive=url.match(/^https?:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/i);if(drive)return'https://drive.google.com/uc?export=view&id='+encodeURIComponent(drive[1]);return url;}
+function normalizeMediaUrl(url){url=String(url||'').trim();return toEmbed(url)||toImageSrc(url)||'';}
 function saveQuestion(){
-  var q={id:$('qf-id').value,title:$('qf-title').value.trim()||'ไม่มีหัวข้อ',question:$('qf-question').value.trim(),opt1:$('qf-opt1').value.trim(),opt2:$('qf-opt2').value.trim(),opt3:$('qf-opt3').value.trim(),opt4:$('qf-opt4').value.trim(),answer:parseInt($('qf-answer').value)||1,video_detail:toEmbed($('qf-video').value.trim())};
+  var q={id:$('qf-id').value,title:$('qf-title').value.trim()||'ไม่มีหัวข้อ',question:$('qf-question').value.trim(),opt1:$('qf-opt1').value.trim(),opt2:$('qf-opt2').value.trim(),opt3:$('qf-opt3').value.trim(),opt4:$('qf-opt4').value.trim(),answer:parseInt($('qf-answer').value)||1,video_detail:normalizeMediaUrl($('qf-video').value.trim())};
   if(!q.question||!q.opt1||!q.opt2||!q.opt3||!q.opt4){alert('กรุณากรอกข้อมูลให้ครบ');return;}
   var isEdit = !!S.editingQ;
   closeQuestionModal();
@@ -3047,7 +3062,7 @@ function openAnswerLogModal(username, examTitle, empName){
     .withFailureHandler(function(e){
       $('anslog-content').innerHTML='<div class="alert alert-danger">❌ '+e.message+'</div>';
     })
-    .getAnswerLogByExamAndUser(username, examTitle);
+    .getAnswerLogByExamAndUser(S.user.username, username, examTitle);
 }
 
 function renderAnswerLogContent(log){
@@ -3337,12 +3352,18 @@ function renderExamIntro(){
 }
 
 function startExam(){
-  var qs=S.currentTopicQs;if(!qs.length){alert('ไม่พบข้อสอบ');return;}
-  S.examAnswers={}; S.examCurQ=0; S.videoWatched={};
-  S.ytPlayers={}; S.maxWatched={}; S.pollTimers={};
-  S.examInProgress=true; S.violations=0;
-  $('exam-intro').classList.add('hidden');$('exam-result').classList.add('hidden');$('exam-body').classList.remove('hidden');
-  renderExamQuestion();
+  if(!S.selectedTopic){showToast('ไม่พบชุดข้อสอบ','กรุณาเลือกหัวข้อก่อนเริ่มสอบ','warn');return;}
+  showGlobalLoading('กำลังเริ่มสอบ','กำลังตรวจสิทธิ์และเตรียมข้อสอบจากเซิร์ฟเวอร์...');
+  google.script.run.withSuccessHandler(function(r){
+    hideGlobalLoading();
+    if(!r||!r.success){showToast('เริ่มสอบไม่ได้',r&&r.message||'ไม่สามารถเริ่มสอบได้','error');renderExamTopicSelect();return;}
+    S.currentTopicQs=r.questions||[]; S.examAttemptToken=r.attemptToken; S.examAnswers={}; S.examCurQ=0; S.videoWatched={};
+    S.ytPlayers={}; S.maxWatched={}; S.pollTimers={}; S.submittingExam=false;
+    S.examInProgress=true; S.violations=0;
+    $('exam-intro').classList.add('hidden');$('exam-result').classList.add('hidden');$('exam-body').classList.remove('hidden');
+    renderExamQuestion();
+  }).withFailureHandler(function(e){hideGlobalLoading();showToast('เริ่มสอบไม่ได้',e&&e.message||'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ','error');})
+    .startExamAttempt(S.user.username,S.selectedTopic);
 }
 
 // ============================================================
@@ -3353,9 +3374,10 @@ function renderExamQuestion(){
   var qKey=String(q.id);
   var answered=Object.keys(S.examAnswers).length;
   var pct2=Math.round((idx+1)/qs.length*100);
-  var hasV=q.video_detail&&q.video_detail.trim();
+  var mediaUrl=String(q.video_detail||'').trim(),ytEmbed=toEmbed(mediaUrl),imageSrc=ytEmbed?'':toImageSrc(mediaUrl);
+  var hasVideo=!!ytEmbed,hasImage=!!imageSrc;
   var watched=S.videoWatched[qKey];
-  var canAns=!hasV||watched;
+  var canAns=!hasVideo||watched;
 
   // Palette — ข้อที่ยังข้ามไปไม่ได้จะแสดงเป็น locked-q
   var pal='<div class="q-palette" style="margin-bottom:12px;">'+qs.map(function(qq,i){
@@ -3376,11 +3398,10 @@ function renderExamQuestion(){
     +'</div>';
   }).join('');
 
-  // Video
+  // Media: YouTube requires completion; images are displayed without a watch gate.
   var vid='';
-  if(hasV){
-    var ytUrl=q.video_detail;
-    if(ytUrl.indexOf('/embed/')===-1){var m=ytUrl.match(/youtu\.be\/([^?&]+)/);if(m)ytUrl='https://www.youtube.com/embed/'+m[1];else{var m2=ytUrl.match(/[?&]v=([^&]+)/);if(m2)ytUrl='https://www.youtube.com/embed/'+m2[1];}}
+  if(hasVideo){
+    var ytUrl=ytEmbed;
     ytUrl+=(ytUrl.indexOf('?')>-1?'&':'?')+'enablejsapi=1&rel=0&controls=1';
     S._ytUrl=ytUrl;S._ytQid=qKey;
     if(watched){
@@ -3391,6 +3412,8 @@ function renderExamQuestion(){
         +'<div style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;"><span>⏱️ เวลาที่ดู</span><span id="yt-timer-'+qKey+'">0 วินาที / กำลังโหลด...</span></div>'
         +'<div style="height:7px;background:var(--bg);border-radius:4px;overflow:hidden;"><div id="yt-prog-'+qKey+'" style="height:100%;width:0%;background:linear-gradient(90deg,#059669,#34d399);border-radius:4px;transition:width .6s;"></div></div></div>';
     }
+  } else if(hasImage){
+    vid='<div style="margin-bottom:14px;text-align:center;"><img src="'+escA(imageSrc)+'" alt="ภาพประกอบคำถาม" style="display:block;max-width:100%;max-height:55vh;margin:0 auto;object-fit:contain;border-radius:10px;"></div>';
   }
 
   // Buttons
@@ -3425,7 +3448,7 @@ function renderExamQuestion(){
       +'</div>'
     +'</div>';
 
-  if(hasV&&!watched){setTimeout(function(){ytInit(qKey,S._ytUrl);},200);}
+  if(hasVideo&&!watched){setTimeout(function(){ytInit(qKey,S._ytUrl);},200);}
 }
 
 // ============================================================
@@ -3449,7 +3472,7 @@ function selectAnswer(qId,num){
   var key=String(qId);
   var q=S.currentTopicQs.find(function(x){return String(x.id)===key;});
   if(!q)return;
-  if(q.video_detail&&q.video_detail.trim()&&!S.videoWatched[key])return;
+  if(toEmbed(q.video_detail)&&!S.videoWatched[key])return;
   S.examAnswers[key]=num;
   renderExamQuestion();
 }
@@ -3458,96 +3481,44 @@ function selectAnswer(qId,num){
 // ★★ submitExam — บันทึกคำตอบรายข้อลง Save ★★
 // ============================================================
 function submitExam(){
-  S.examInProgress=false;
-  stopAllPolls();
-  var qs=S.currentTopicQs, c=0;
-  qs.forEach(function(q){if(S.examAnswers[String(q.id)]===q.answer)c++;});
-  var pct=Math.round(c/qs.length*100), pass=pct>=(S.examConfig.passPercent||70);
-
-  // ★ คำนวณ rawScore — ถ้าตั้งคะแนนต่อข้อไว้ ใช้คะแนนจริง, ไม่งั้นใช้ %
-  var pointPerQ=(S.examConfig.examScores||{})[S.selectedTopic]||0;
-  var rawScore = pointPerQ>0 ? Math.round(c*pointPerQ*10)/10 : pct;
-  var scoreLabel = pointPerQ>0
-    ? (rawScore+' / '+(qs.length*pointPerQ)+' คะแนน')
-    : (pct+'%');
-
-  var resObj={
-    name:S.user.name, username:S.user.username,
-    branch:S.user.branch, branchcode:S.user.branchcode,
-    score:pct, rawScore:rawScore,
-    percent:pct+'%',
-    status:pass?'ผ่าน':'ไม่ผ่าน', examTitle:S.selectedTopic||''
-  };
-
-  // ★ สร้าง answer log data
-  var answersLog = qs.map(function(q){
-    var key  = String(q.id);
-    var sel  = S.examAnswers[key] || 0;
-    var opts = [q.opt1, q.opt2, q.opt3, q.opt4];
-    return {
-      qId:          key,
-      question:     q.question,
-      selected:     sel,
-      selectedText: sel>0 ? ('ข้อ '+sel+': '+(opts[sel-1]||'')) : '(ไม่ได้ตอบ)',
-      correctNum:   q.answer,
-      correctText:  'ข้อ '+q.answer+': '+(opts[q.answer-1]||''),
-      isRight:      sel===q.answer
-    };
-  });
-
-  var logData={
-    username:   S.user.username,
-    name:       S.user.name,
-    branch:     S.user.branch,
-    branchcode: S.user.branchcode,
-    examTitle:  S.selectedTopic||'',
-    status:     pass?'ผ่าน':'ไม่ผ่าน',
-    percent:    pct+'%',
-    answers:    answersLog
-  };
-
-  $('exam-body').classList.add('hidden');$('exam-intro').classList.add('hidden');$('exam-topic-select').classList.add('hidden');
-  $('exam-result').classList.remove('hidden');
-  var pt=S.examConfig.passPercent||70;
-  $('exam-result').innerHTML=
-    '<div class="card" style="max-width:500px;margin:0 auto;text-align:center;padding:24px 16px;">'
-      +'<div style="margin-bottom:10px;"><span class="badge-topic">'+escH(S.selectedTopic)+'</span></div>'
-      +'<div style="font-size:52px;margin-bottom:10px;">'+(pass?'🎉':'😔')+'</div>'
-      +'<div style="font-size:20px;font-weight:800;color:'+(pass?'#059669':'var(--acc)')+';margin-bottom:6px;">'+(pass?'ผ่านการสอบ!':'ไม่ผ่านการสอบ')+'</div>'
-      +'<div class="result-big" style="margin-bottom:4px;">'+scoreLabel+'</div>'
-      +(pointPerQ>0?'<div style="color:var(--muted);font-size:13px;margin-bottom:4px;">('+pct+'%)</div>':'')
-      +'<div style="color:var(--muted);margin-bottom:16px;font-size:14px;">ตอบถูก '+c+' จาก '+qs.length+' ข้อ'+(pointPerQ>0?' | ข้อละ '+pointPerQ+' คะแนน':'')+'</div>'
-      +'<div class="alert '+(pass?'alert-success':'alert-danger')+'" style="margin-bottom:12px;">'+(pass?'✅ ผ่าน':'❌ ไม่ผ่าน')+' (เกณฑ์ผ่าน '+pt+'%)</div>'
-      +(pass?'<div class="alert alert-info" style="margin-bottom:12px;font-size:12.5px;">🔒 หัวข้อนี้ผ่านแล้ว ไม่สามารถสอบซ้ำได้</div>':'')
-      +'<div id="cert-result-zone" style="margin-bottom:14px;"></div>'
-      +'<button class="btn btn-primary btn-full" style="font-size:15px;padding:13px;" data-action="retry-exam">← เลือกหัวข้ออื่น</button>'
-    +'</div>';
-
-  if(pass && S.passedExams.indexOf(S.selectedTopic)===-1) S.passedExams.push(S.selectedTopic);
-
-  // ★ บันทึก answer log (fire-and-forget)
-  google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).saveAnswerLog(logData);
-
-  // บันทึกผลสอบหลัก
-  showGlobalLoading('กรุณารอสักครู่', 'กำลังบันทึกผลการสอบ...');
+  if(S.submittingExam) return;
+  if(!S.examAttemptToken){showToast('ส่งคำตอบไม่ได้','ไม่พบรหัส attempt จากเซิร์ฟเวอร์ กรุณาเริ่มสอบใหม่','error');return;}
+  var qs=S.currentTopicQs, answers={};
+  qs.forEach(function(q){answers[String(q.id)]=parseInt(S.examAnswers[String(q.id)],10)||0;});
+  if(Object.keys(answers).length!==qs.length||Object.keys(answers).some(function(k){return answers[k]<1||answers[k]>4;})){
+    showToast('คำตอบไม่ครบ','กรุณาตอบทุกข้อก่อนส่ง','warn');return;
+  }
+  S.submittingExam=true;
+  showGlobalLoading('กรุณารอสักครู่','กำลังตรวจคำตอบและคำนวณคะแนนบนเซิร์ฟเวอร์...');
   google.script.run.withSuccessHandler(function(r){
-    hideGlobalLoading();
-    if(r && r.success){
-      showToast('บันทึกข้อมูลเรียบร้อย', (pass?'ผ่านการสอบ — '+scoreLabel:'ไม่ผ่าน '+pct+'% — บันทึกผลแล้ว'), pass?'success':'warn');
-      if(pass && S.passedExams.indexOf(S.selectedTopic) === -1) S.passedExams.push(S.selectedTopic);
-      S.examAttempts[S.selectedTopic] = (S.examAttempts[S.selectedTopic]||0) + 1;
-      var zone=$('cert-result-zone');
-      if(zone){
-        if(r.certUrl){zone.innerHTML='<div class="cert-settings-panel" style="margin-bottom:0;"><div style="font-size:15px;font-weight:800;color:#92400e;margin-bottom:10px;">🏆 เกียรติบัตรของคุณพร้อมแล้ว!</div><div style="display:flex;gap:10px;flex-wrap:wrap;"><a href="'+r.certUrl+'" target="_blank" class="btn btn-gold">📄 ดูเกียรติบัตร</a><a href="'+r.certUrl+'?export=download" target="_blank" class="btn btn-success">⬇️ ดาวน์โหลด PDF</a></div></div>';}
-        else if(pass && S.examConfig.certEnabled){zone.innerHTML='<div class="alert alert-warn">🔄 กำลังสร้างเกียรติบัตร...</div>';}
-      }
-    } else {
-      showToast('เกิดข้อผิดพลาด', r?r.message:'บันทึกผลไม่สำเร็จ', 'error');
-    }
-  }).withFailureHandler(function(e){
-    hideGlobalLoading();
-    showToast('เกิดข้อผิดพลาด', e.message, 'error');
-  }).saveExamResult(resObj);
+    hideGlobalLoading(); S.submittingExam=false;
+    if(!r||!r.success){showToast('ส่งคำตอบไม่สำเร็จ',r&&r.message||'เซิร์ฟเวอร์ตรวจคำตอบไม่สำเร็จ','error');return;}
+    S.examInProgress=false; S.examAttemptToken=null; stopAllPolls();
+    var pass=r.status==='ผ่าน', pct=Number(r.percent)||0, pt=Number(r.passPercent)||Number(S.examConfig.passPercent)||70;
+    $('exam-body').classList.add('hidden');$('exam-intro').classList.add('hidden');$('exam-topic-select').classList.add('hidden');
+    $('exam-result').classList.remove('hidden');
+    $('exam-result').innerHTML=
+      '<div class="card" style="max-width:500px;margin:0 auto;text-align:center;padding:24px 16px;">'
+        +'<div style="margin-bottom:10px;"><span class="badge-topic">'+escH(S.selectedTopic)+'</span></div>'
+        +'<div style="font-size:52px;margin-bottom:10px;">'+(pass?'🎉':'😔')+'</div>'
+        +'<div style="font-size:20px;font-weight:800;color:'+(pass?'#059669':'var(--acc)')+';margin-bottom:6px;">'+(pass?'ผ่านการสอบ!':'ไม่ผ่านการสอบ')+'</div>'
+        +'<div class="result-big" style="margin-bottom:4px;">'+escH(r.scoreLabel||((pct)+'%'))+'</div>'
+        +(Number(r.pointPerQuestion)>0?'<div style="color:var(--muted);font-size:13px;margin-bottom:4px;">('+pct+'%)</div>':'')
+        +'<div style="color:var(--muted);margin-bottom:16px;font-size:14px;">ตอบถูก '+Number(r.correctCount||0)+' จาก '+Number(r.total||qs.length)+' ข้อ'+(Number(r.pointPerQuestion)>0?' | ข้อละ '+Number(r.pointPerQuestion)+' คะแนน':'')+'</div>'
+        +'<div class="alert '+(pass?'alert-success':'alert-danger')+'" style="margin-bottom:12px;">'+(pass?'✅ ผ่าน':'❌ ไม่ผ่าน')+' (เกณฑ์ผ่าน '+pt+'%)</div>'
+        +(pass?'<div class="alert alert-info" style="margin-bottom:12px;font-size:12.5px;">🔒 หัวข้อนี้ผ่านแล้ว ไม่สามารถสอบซ้ำได้</div>':'')
+        +'<div id="cert-result-zone" style="margin-bottom:14px;"></div>'
+        +'<button class="btn btn-primary btn-full" style="font-size:15px;padding:13px;" data-action="retry-exam">← เลือกหัวข้ออื่น</button>'
+      +'</div>';
+    if(pass&&S.passedExams.indexOf(S.selectedTopic)===-1) S.passedExams.push(S.selectedTopic);
+    S.examAttempts[S.selectedTopic]=(S.examAttempts[S.selectedTopic]||0)+1;
+    if(!r.answerLogSaved) showToast('บันทึกผลแล้ว','ผลคะแนนถูกบันทึก แต่อาจบันทึกรายละเอียดคำตอบไม่ครบ','warn');
+    else showToast('บันทึกข้อมูลเรียบร้อย',pass?'ผ่านการสอบ — '+(r.scoreLabel||pct+'%'):'ไม่ผ่าน '+pct+'% — บันทึกผลแล้ว',pass?'success':'warn');
+    var zone=$('cert-result-zone');
+    if(zone&&r.certUrl) zone.innerHTML='<div class="cert-settings-panel" style="margin-bottom:0;"><div style="font-size:15px;font-weight:800;color:#92400e;margin-bottom:10px;">🏆 เกียรติบัตรของคุณพร้อมแล้ว!</div><div style="display:flex;gap:10px;flex-wrap:wrap;"><a href="'+escA(r.certUrl)+'" target="_blank" class="btn btn-gold">📄 ดูเกียรติบัตร</a><a href="'+escA(r.certUrl)+'?export=download" target="_blank" class="btn btn-success">⬇️ ดาวน์โหลด PDF</a></div></div>';
+    else if(pass&&S.examConfig.certEnabled&&zone) zone.innerHTML='<div class="alert alert-warn">🔄 กำลังสร้างเกียรติบัตร...</div>';
+  }).withFailureHandler(function(e){hideGlobalLoading();S.submittingExam=false;showToast('ส่งคำตอบไม่สำเร็จ',e&&e.message||'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ','error');})
+    .submitExamAttempt({attemptToken:S.examAttemptToken,answers:answers});
 }
 
 // ============================================================
