@@ -914,8 +914,8 @@ a{-webkit-tap-highlight-color:transparent;}
         <div id="exam-user-name" style="font-size:19px;font-weight:800;color:var(--navy);margin-top:2px;"></div>
         <div id="exam-user-branch" style="font-size:14px;color:var(--pri);font-weight:700;margin-top:2px;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-          <button class="btn btn-primary btn-sm" id="btn-user-print-report" type="button">พิมพ์รายงาน / PDF</button>
           <button class="btn btn-ghost btn-sm" id="btn-edit-profile" type="button">แก้ไขข้อมูลส่วนตัว</button>
+          <button class="btn btn-ghost btn-sm" id="btn-user-theme" type="button">🌙 Dark Mode</button>
           <button class="btn btn-danger btn-sm" id="btn-main-logout" type="button">ออกจากระบบ</button>
         </div>
         <div id="profile-edit-panel" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
@@ -1275,15 +1275,14 @@ var BRANDS = [
 // BOOT
 // ============================================================
 document.addEventListener('DOMContentLoaded', function() {
-  try{if(localStorage.getItem('excamDashboardTheme')==='dark')document.body.classList.add('dark-mode');}catch(e){}
-  if($('btn-dashboard-theme'))$('btn-dashboard-theme').textContent=document.body.classList.contains('dark-mode')?'☀️ Light Mode':'🌙 Dark Mode';
   restoreSavedUser();
+  applyThemePreference(S.user);
   $('btn-login').addEventListener('click', doLogin);
   $('btn-refresh-access-log').addEventListener('click', renderAdminAccessLogs);
   $('btn-export-access-log').addEventListener('click', exportAccessLogCSV);
   $('btn-dashboard-theme').addEventListener('click', toggleDashboardTheme);
+  $('btn-user-theme').addEventListener('click', toggleDashboardTheme);
   $('btn-dashboard-print').addEventListener('click', printSummaryReport);
-  $('btn-user-print-report').addEventListener('click', printSummaryReport);
   $('btn-edit-profile').addEventListener('click', openProfileEditor);
   $('btn-save-profile').addEventListener('click', saveProfile);
   $('btn-cancel-profile').addEventListener('click', closeProfileEditor);
@@ -1426,7 +1425,7 @@ function completeUserLogin(user,storageKey){
     if(storageKey==='excamAdminSession'){sessionStorage.setItem(storageKey,JSON.stringify(user));localStorage.removeItem('excamCurrentUser');}
     else{localStorage.setItem(storageKey,JSON.stringify(user));sessionStorage.removeItem('excamAdminSession');}
   }catch(e){$('login-error').textContent='ไม่สามารถบันทึกสถานะผู้ใช้ในเบราว์เซอร์ได้';$('login-error').classList.remove('hidden');return;}
-  logAccessEvent('login',user);S.user=user;showWelcomeScreen(user);
+  logAccessEvent('login',user);S.user=user;applyThemePreference(S.user);showWelcomeScreen(user);
 }
 function doLogin(){
   var errEl=$('login-error'),btn=$('btn-login');errEl.classList.add('hidden');
@@ -1589,6 +1588,7 @@ function doLogout(){
   if(S.user) logAccessEvent('logout',S.user);
   try { localStorage.removeItem('excamCurrentUser');sessionStorage.removeItem('excamAdminSession'); } catch(e) {}
   S.user=null; S.employees=[]; S.questions=[]; S.database=[];
+  applyThemePreference(null);
   S.topics=[]; S.grouped={}; S.passedExams=[]; S.selectedTopic=null; _rptData=null; _dashTopic=''; _dashBarMode='top5';
   $('app').classList.add('hidden');
   $('login-page').classList.remove('hidden');
@@ -1919,10 +1919,28 @@ function printSummaryReport(){
   setTimeout(function(){window.print();setTimeout(function(){root.classList.add('hidden');},1500);},100);
 }
 
+function themePreferenceKey(user){
+  var role=String(user&&user.role||'employee').trim().toLowerCase();
+  var userId=String(user&&user.username||'anonymous').trim();
+  return 'excamThemePreference:'+encodeURIComponent(role+':'+userId);
+}
+function syncThemeButtons(){
+  var dark=document.body.classList.contains('dark-mode');
+  [['btn-dashboard-theme','🌙 Dark Mode','☀️ Light Mode'],['btn-user-theme','🌙 Dark Mode','☀️ Light Mode']].forEach(function(item){
+    var button=$(item[0]);
+    if(button){button.textContent=dark?item[2]:item[1];button.setAttribute('aria-pressed',dark?'true':'false');}
+  });
+}
+function applyThemePreference(user){
+  var dark=false;
+  if(user&&user.username){try{dark=localStorage.getItem(themePreferenceKey(user))==='dark';}catch(e){}}
+  document.body.classList.toggle('dark-mode',dark);
+  syncThemeButtons();
+}
 function toggleDashboardTheme(){
   var dark=document.body.classList.toggle('dark-mode');
-  var btn=$('btn-dashboard-theme');if(btn)btn.textContent=dark?'☀️ Light Mode':'🌙 Dark Mode';
-  try{localStorage.setItem('excamDashboardTheme',dark?'dark':'light');}catch(e){}
+  syncThemeButtons();
+  if(S.user&&S.user.username){try{localStorage.setItem(themePreferenceKey(S.user),dark?'dark':'light');}catch(e){}}
 }
 function exportAccessLogCSV(){
   if(!S.user||S.user.role!=='admin'){showToast('ไม่มีสิทธิ์','ส่งออก Log ได้เฉพาะ Admin','error');return;}
