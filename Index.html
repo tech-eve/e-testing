@@ -728,13 +728,6 @@ a{-webkit-tap-highlight-color:transparent;}
         <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">นับเหตุการณ์เข้าสู่ระบบที่บันทึกไว้ในเบราว์เซอร์นี้</div>
         <div id="dash-access-chart"></div>
       </div>
-      <div id="admin-access-log-panel" class="card hidden" style="margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-          <div><div style="font-size:15px;font-weight:800;color:var(--navy);">🔐 Log การเข้าใช้งานทั้งหมด</div><div id="admin-log-count" style="font-size:12px;color:var(--muted);"></div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btn-export-access-log" class="btn btn-primary btn-sm" type="button">ส่งออก CSV / Excel</button><button id="btn-refresh-access-log" class="btn btn-ghost btn-sm" type="button">รีเฟรช Log</button></div>
-        </div>
-        <div id="admin-access-log-table"></div>
-      </div>
       <div class="grid-3">
         <div class="card"><div style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:14px;">อัตราผ่านการสอบ</div><div class="donut-wrap"><svg id="donut-svg" width="110" height="110" viewBox="0 0 110 110"></svg></div><div style="text-align:center;font-size:12px;color:var(--muted);" id="dash-pass-thresh"></div></div>
         <!-- TOP5/BOTTOM5 CARD — span 2 cols -->
@@ -1278,8 +1271,6 @@ document.addEventListener('DOMContentLoaded', function() {
   restoreSavedUser();
   applyThemePreference(S.user);
   $('btn-login').addEventListener('click', doLogin);
-  $('btn-refresh-access-log').addEventListener('click', renderAdminAccessLogs);
-  $('btn-export-access-log').addEventListener('click', exportAccessLogCSV);
   $('btn-dashboard-theme').addEventListener('click', toggleDashboardTheme);
   $('btn-user-theme').addEventListener('click', toggleDashboardTheme);
   $('btn-dashboard-print').addEventListener('click', printSummaryReport);
@@ -1942,24 +1933,6 @@ function toggleDashboardTheme(){
   syncThemeButtons();
   if(S.user&&S.user.username){try{localStorage.setItem(themePreferenceKey(S.user),dark?'dark':'light');}catch(e){}}
 }
-function exportAccessLogCSV(){
-  if(!S.user||S.user.role!=='admin'){showToast('ไม่มีสิทธิ์','ส่งออก Log ได้เฉพาะ Admin','error');return;}
-  var rows=readAccessLog();
-  var headers=['วันเวลา (ISO)','กิจกรรม','ชื่อผู้ใช้','สาขา','รหัสผู้ใช้'];
-  var labels={login:'เข้าสู่ระบบ',logout:'ออกจากระบบ',profile_updated:'แก้ไขข้อมูล'};
-  function csvCell(value){
-    var text=String(value==null?'':value);
-    if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;
-    return '"'+text.replace(/"/g,'""')+'"';
-  }
-  var lines=[headers].concat(rows.map(function(r){return [r.timestamp||'',labels[r.action]||r.action||'',r.name||'',r.branch||'',r.username||''];}));
-  var csv='\uFEFF'+lines.map(function(row){return row.map(csvCell).join(',');}).join('\r\n');
-  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
-  var url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='excam_access_log_'+new Date().toISOString().slice(0,10)+'.csv';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
-  showToast('ส่งออกสำเร็จ','ดาวน์โหลดไฟล์ CSV ซึ่งเปิดด้วย Excel ได้แล้ว','success');
-}
 function readAccessLog(){
   try{var rows=JSON.parse(localStorage.getItem('excamAccessLog')||'[]');return Array.isArray(rows)?rows:[];}catch(e){return [];}
 }
@@ -1976,22 +1949,9 @@ function renderAccessByBranch(){
   var max=data[0].count;
   el.innerHTML=data.map(function(item){var width=Math.max(3,Math.round(item.count/max*100));return '<div class="hbar-row"><div class="hbar-label" title="'+escH(item.branch)+'">'+escH(item.branch)+'</div><div class="hbar-track"><div class="hbar-fill" style="width:'+width+'%;background:linear-gradient(90deg,var(--pri),#3b82f6);"><span class="hbar-val">'+item.count+' ครั้ง</span></div></div></div>';}).join('');
 }
-function renderAdminAccessLogs(){
-  if(!S.user||S.user.role!=='admin')return;
-  var panel=$('admin-access-log-panel');if(!panel)return;
-  panel.classList.remove('hidden');
-  var rows=readAccessLog().slice().reverse();
-  $('admin-log-count').textContent='ทั้งหมด '+rows.length+' เหตุการณ์ (ข้อมูลใน LocalStorage ของเบราว์เซอร์นี้)';
-  var labels={login:'เข้าสู่ระบบ',logout:'ออกจากระบบ',profile_updated:'แก้ไขข้อมูล'};
-  var body=rows.map(function(row){var d=new Date(row.timestamp);var time=isNaN(d.getTime())?String(row.timestamp||''):d.toLocaleString('th-TH');return '<tr><td>'+escH(time)+'</td><td>'+escH(labels[row.action]||row.action||'-')+'</td><td>'+escH(row.name||'-')+'</td><td>'+escH(row.branch||'-')+'</td><td>'+escH(row.username||'-')+'</td></tr>';}).join('');
-  $('admin-access-log-table').innerHTML=rows.length?'<div style="overflow-x:auto;"><table class="tbl"><thead><tr><th>วันเวลา</th><th>กิจกรรม</th><th>ชื่อผู้ใช้</th><th>สาขา</th><th>รหัสผู้ใช้</th></tr></thead><tbody>'+body+'</tbody></table></div>':'<div style="text-align:center;padding:18px;color:var(--muted);">ยังไม่มี Log</div>';
-}
 
 function renderDashboard(){
   renderAccessByBranch();
-  var logPanel=$('admin-access-log-panel');
-  if(S.user&&S.user.role==='admin') renderAdminAccessLogs();
-  else if(logPanel) logPanel.classList.add('hidden');
   var allDb  = S.database;
   var emp    = S.employees;
   var qs     = S.questions;
