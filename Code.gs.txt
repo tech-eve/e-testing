@@ -141,6 +141,7 @@ function doPost(e) {
       getQuestions:getQuestions, getQuestionsByTopic:getQuestionsByTopic, getQuestionsForUser:getQuestionsForUser,
       getQuestionsForAdmin:getQuestionsForAdmin, getPassedExams:getPassedExams, startExamAttempt:startExamAttempt,
       submitExamAttempt:submitExamAttempt, addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
+      uploadQuestionImage:uploadQuestionImage,
       getExamConfig:getExamConfig, saveExamRandomize:saveExamRandomize,
       saveExamLimits:saveExamLimits, saveExamScores:saveExamScores, saveExamConfig:saveExamConfig, saveCertConfig:saveCertConfig,
       getDatabase:getDatabase,
@@ -429,6 +430,37 @@ function getPassedExams(username) {
     try { limits = JSON.parse(limRaw); } catch(e2) { limits = {}; }
     return { success: true, passed: passed, attempts: attempts, limits: limits };
   } catch(e) { return { success: true, passed: [], attempts: {}, limits: {} }; }
+}
+
+function uploadQuestionImage(payload) {
+  try {
+    if (!payload || !_isAdmin(payload.username)) return {success:false,message:"ไม่มีสิทธิ์อัปโหลดภาพ"};
+    var match = String(payload.dataUrl || "").match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/i);
+    if (!match) return {success:false,message:"ข้อมูลภาพไม่ถูกต้อง"};
+    var bytes = Utilities.base64Decode(match[1]);
+    if (!bytes || bytes.length > 1500000) return {success:false,message:"ไฟล์ภาพหลังบีบอัดต้องไม่เกิน 1.5 MB"};
+    var props = PropertiesService.getScriptProperties();
+    var folderId = props.getProperty("TECHSWAP_QUESTION_IMAGE_FOLDER_ID");
+    var folder = null;
+    if (folderId) { try { folder = DriveApp.getFolderById(folderId); } catch(ignore) { folder = null; } }
+    if (!folder) {
+      var lock = LockService.getScriptLock();
+      lock.waitLock(5000);
+      try {
+        folderId = props.getProperty("TECHSWAP_QUESTION_IMAGE_FOLDER_ID");
+        if (folderId) { try { folder = DriveApp.getFolderById(folderId); } catch(ignore2) { folder = null; } }
+        if (!folder) {
+          folder = DriveApp.createFolder("TechSwap Question Images");
+          props.setProperty("TECHSWAP_QUESTION_IMAGE_FOLDER_ID", folder.getId());
+        }
+      } finally { lock.releaseLock(); }
+    }
+    var baseName = String(payload.fileName || "question-image").replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9ก-๙_-]+/g, "_").substring(0, 48) || "question-image";
+    var file = folder.createFile(Utilities.newBlob(bytes, "image/jpeg", "TechSwap_" + baseName + "_" + Utilities.getUuid().substring(0, 8) + ".jpg"));
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+    catch(shareError) { try { file.setTrashed(true); } catch(ignore3) {} throw new Error("ตั้งสิทธิ์ให้ผู้เข้าสอบดูภาพไม่ได้: " + shareError.message); }
+    return {success:true,fileId:file.getId(),url:"https://drive.google.com/uc?export=view&id=" + encodeURIComponent(file.getId())};
+  } catch(e) { return {success:false,message:e.message || String(e)}; }
 }
 
 function addQuestion(q) {
