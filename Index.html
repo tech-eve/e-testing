@@ -1433,10 +1433,16 @@ function doLogin(){
   var fullname=$('inp-fullname').value.trim().replace(/\s+/g,' '),branchcode=$('inp-branchcode').value.trim();
   var missing=!fullname?$('inp-fullname'):(!branchcode?$('inp-branchcode'):null);
   if(missing){errEl.textContent='กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ';errEl.classList.remove('hidden');missing.focus();return;}
-  btn.disabled=true;btn.textContent='กำลังตรวจสอบ...';
+  btn.disabled=true;btn.textContent='กำลังเข้าสู่ระบบ...';
   google.script.run.withSuccessHandler(function(res){
     btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
-    if(!res||!res.success){errEl.textContent=res&&res.message||'ไม่พบรายชื่อที่ตรงกับชื่อ นามสกุล และรหัสสาขา';errEl.classList.remove('hidden');return;}
+    if(!res||!res.success){
+      var responseMessage=res&&res.message||'ระบบไม่สามารถเริ่มต้นการเข้าสู่ระบบได้';
+      errEl.textContent=responseMessage==='Unauthorized'
+        ?'ระบบเชื่อมต่อฐานข้อมูลไม่ผ่าน: ค่า GAS_API_TOKEN ใน Vercel ต้องตรงกับ Script Property ใน Apps Script'
+        :responseMessage;
+      errEl.classList.remove('hidden');return;
+    }
     var nameParts=fullname.split(' ');
     res.firstname=nameParts.length>1?nameParts.slice(0,-1).join(' '):fullname;
     res.lastname=nameParts.length>1?nameParts[nameParts.length-1]:'';
