@@ -1,8 +1,8 @@
 const ALLOWED_METHODS = new Set([
-  'getInitialData', 'loginUser', 'registerUser', 'getEmployees', 'addEmployee',
+  'getInitialData', 'loginUserByIdentity', 'getEmployees', 'addEmployee',
   'updateEmployee', 'deleteEmployee', 'getQuestions', 'getQuestionsByTopic',
   'getQuestionsForUser', 'getPassedExams', 'addQuestion', 'updateQuestion',
-  'deleteQuestion', 'getUserLoginMode', 'setUserLoginMode', 'getExamConfig',
+  'deleteQuestion', 'getExamConfig',
   'saveExamLimits', 'saveExamScores', 'saveExamConfig', 'saveCertConfig',
   'getDatabase', 'saveExamResult', 'saveAnswerLog', 'getAnswerLogByUser',
   'getAnswerLogByExamAndUser', 'getAnswerAnalysis', 'getReportData',
