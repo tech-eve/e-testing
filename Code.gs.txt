@@ -1,0 +1,1419 @@
+// ============================================================
+//  EXAM SYSTEM - Google Apps Script Backend
+//  ไฟล์: Code.gs  (Multi-exam version + Answer Log + Analysis)
+// ============================================================
+
+var SS_ID          = "";
+var SHEET_LOGIN    = "login";
+var SHEET_QUESTION = "Question";
+var SHEET_DATABASE = "Database";
+var SHEET_SAVE     = "Save";          // ★ NEW: บันทึกคำตอบรายข้อ
+
+var DEFAULT_SLIDE_ID  = "19wR4DBNfyP86bCc6oYihD6ZA_AAx-7DFRbhD-39hSzQ";
+var DEFAULT_FOLDER_ID = "1s6mgX-xUssOceNzjkuVOfYRIdeGOUfJM";
+
+// ============================================================
+//  รันฟังก์ชันนี้ครั้งเดียวใน Script Editor เพื่อขอสิทธิ์
+// ============================================================
+function authorizeDriveAndSlides() {
+  try {
+    var token = ScriptApp.getOAuthToken();
+    if (!token) throw new Error("ไม่สามารถรับ OAuth Token ได้");
+    Logger.log("✅ Token OK: " + token.substring(0,20) + "...");
+    var driveRes = UrlFetchApp.fetch(
+      "https://www.googleapis.com/drive/v3/about?fields=user",
+      { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true }
+    );
+    var driveJson = JSON.parse(driveRes.getContentText());
+    if (driveJson.error) throw new Error("Drive API: " + driveJson.error.message);
+    Logger.log("✅ Drive API OK — user: " + driveJson.user.emailAddress);
+    var slidesRes = UrlFetchApp.fetch(
+      "https://slides.googleapis.com/v1/presentations/dummy_test_id_ignore",
+      { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true }
+    );
+    var slidesCode = slidesRes.getResponseCode();
+    if (slidesCode === 403) throw new Error("Slides API permission denied");
+    Logger.log("✅ Slides API OK (response: " + slidesCode + ")");
+    Logger.log("🎉 Authorization สำเร็จทั้งหมด!");
+    return "✅ Authorization สำเร็จ!";
+  } catch(e) {
+    Logger.log("❌ Error: " + e.message);
+    return "❌ Error: " + e.message;
+  }
+}
+
+function testCertGeneration() {
+  var cfg = _readConfig();
+  Logger.log("certEnabled:  " + cfg["certEnabled"]);
+  Logger.log("certSlideId:  " + cfg["certSlideId"]);
+  Logger.log("certFolderId: " + cfg["certFolderId"]);
+  var slideId  = String(cfg["certSlideId"]  || DEFAULT_SLIDE_ID).trim();
+  var folderId = String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim();
+  if (!slideId)  { Logger.log("❌ ยังไม่ได้ตั้งค่า Slide ID");   return; }
+  if (!folderId) { Logger.log("❌ ยังไม่ได้ตั้งค่า Folder ID"); return; }
+  var token = ScriptApp.getOAuthToken();
+  var folderRes = UrlFetchApp.fetch(
+    "https://www.googleapis.com/drive/v3/files/" + folderId + "?fields=name,mimeType",
+    { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true }
+  );
+  var folderJson = JSON.parse(folderRes.getContentText());
+  if (folderJson.error) { Logger.log("❌ Folder error: " + folderJson.error.message); return; }
+  Logger.log("✅ Folder OK: " + folderJson.name);
+  var slideRes = UrlFetchApp.fetch(
+    "https://www.googleapis.com/drive/v3/files/" + slideId + "?fields=name,mimeType",
+    { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true }
+  );
+  var slideJson = JSON.parse(slideRes.getContentText());
+  if (slideJson.error) { Logger.log("❌ Slide error: " + slideJson.error.message); return; }
+  Logger.log("✅ Slide OK: " + slideJson.name + " (" + slideJson.mimeType + ")");
+  Logger.log("🎉 พร้อมสร้างเกียรติบัตร!");
+}
+
+// ============================================================
+//  HELPERS
+// ============================================================
+// ============================================================
+//  ★ SPREADSHEET CACHE — เปิด SS ครั้งเดียวต่อ execution
+// ============================================================
+var _SS_CACHE = null;
+function getSpreadsheet() {
+  if (_SS_CACHE) return _SS_CACHE;
+  _SS_CACHE = SS_ID !== "" ? SpreadsheetApp.openById(SS_ID)
+                           : SpreadsheetApp.getActiveSpreadsheet();
+  return _SS_CACHE;
+}
+
+// ============================================================
+//  ★ BATCH LOAD — รวม 5 calls เป็น 1 เดียว ลดเวลาโหลดหน้าแรก
+// ============================================================
+function getInitialData(username, role) {
+  try {
+    var ss = getSpreadsheet();
+
+    // 1. Config
+    var cfg    = _readConfig();
+    var limRaw = String(cfg["examLimits"] || "{}");
+    var limits = {};
+    try { limits = JSON.parse(limRaw); } catch(e2) {}
+    var scRaw = String(cfg["examScores"] || "{}");
+    var scores = {};
+    try { scores = JSON.parse(scRaw); } catch(e3) {}
+    var examConfig = {
+      passPercent:  parseFloat(cfg["passPercent"]) || 70,
+      examOpen:     cfg["examOpen"] === true || String(cfg["examOpen"]).toLowerCase() === "true",
+      certEnabled:  cfg["certEnabled"] === true || String(cfg["certEnabled"]).toLowerCase() === "true",
+      certSlideId:  String(cfg["certSlideId"]  || DEFAULT_SLIDE_ID).trim(),
+      certFolderId: String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim(),
+      examLimits:    limits,
+      examScores:    scores,
+      maxViolations: parseInt(cfg["maxViolations"]) || 3,
+      requireUserPassword: cfg["requireUserPassword"] === true || String(cfg["requireUserPassword"]).toLowerCase() === "true"
+    };
+
+    // 2. Questions (filter by brand for employee)
+    var qRes = (role === "employee") ? getQuestionsForUser(username) : getQuestions();
+    var questions = qRes.success ? qRes.data    : [];
+    var grouped   = qRes.success ? qRes.grouped : {};
+    var topics    = qRes.success ? qRes.topics  : [];
+
+    // 3. Employees (admin only — skip for employee to save time)
+    var employees = [];
+    if (role === "admin") {
+      var empRes = getEmployees();
+      employees = empRes.success ? empRes.data : [];
+    }
+
+    // 4. Database (admin only — large data, skip for employee)
+    var database = [];
+    if (role === "admin") {
+      var dbRes = getDatabase();
+      database = dbRes.success ? dbRes.data : [];
+    }
+
+    // 5. Passed exams + attempt counts (employee only)
+    var passed   = [];
+    var attempts = {};
+    if (role === "employee") {
+      var pRes = getPassedExams(username);
+      passed   = pRes.passed   || [];
+      attempts = pRes.attempts || {};
+      if (pRes.limits) limits = pRes.limits; // refresh limits from DB
+    }
+
+    return {
+      success:    true,
+      examConfig: examConfig,
+      questions:  questions,
+      grouped:    grouped,
+      topics:     topics,
+      employees:  employees,
+      database:   database,
+      passed:     passed,
+      attempts:   attempts,
+      limits:     limits
+    };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile("Index")
+    .setTitle("ระบบแบบทดสอบออนไลน์")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
+
+// JSON RPC endpoint used by the Vercel server-side proxy.
+function doPost(e) {
+  try {
+    var payload = JSON.parse(e && e.postData && e.postData.contents || "{}");
+    var expected = PropertiesService.getScriptProperties().getProperty("GAS_API_TOKEN");
+    if (!expected || payload.token !== expected) return _jsonResponse({ success: false, message: "Unauthorized" });
+    var handlers = {
+      getInitialData:getInitialData, loginUser:loginUser, registerUser:registerUser,
+      getEmployees:getEmployees, addEmployee:addEmployee, updateEmployee:updateEmployee, deleteEmployee:deleteEmployee,
+      getQuestions:getQuestions, getQuestionsByTopic:getQuestionsByTopic, getQuestionsForUser:getQuestionsForUser,
+      getPassedExams:getPassedExams, addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
+      getUserLoginMode:getUserLoginMode, setUserLoginMode:setUserLoginMode, getExamConfig:getExamConfig,
+      saveExamLimits:saveExamLimits, saveExamScores:saveExamScores, saveExamConfig:saveExamConfig, saveCertConfig:saveCertConfig,
+      getDatabase:getDatabase, saveExamResult:saveExamResult, saveAnswerLog:saveAnswerLog,
+      getAnswerLogByUser:getAnswerLogByUser, getAnswerLogByExamAndUser:getAnswerLogByExamAndUser,
+      getAnswerAnalysis:getAnswerAnalysis, getReportData:getReportData,
+      generateCertificateForRow:generateCertificateForRow, searchCertificates:searchCertificates,
+      getMyCertificates:getMyCertificates, updateAndRegenerateCert:updateAndRegenerateCert
+    };
+    if (!Object.prototype.hasOwnProperty.call(handlers, payload.method)) return _jsonResponse({ success: false, message: "Method not allowed" });
+    var fn = handlers[payload.method];
+    if (typeof fn !== "function") return _jsonResponse({ success: false, message: "Method not allowed" });
+    var result = fn.apply(null, Array.isArray(payload.args) ? payload.args : []);
+    return _jsonResponse(result === undefined ? null : result);
+  } catch(err) {
+    return _jsonResponse({ success: false, message: err.message || String(err) });
+  }
+}
+
+function _jsonResponse(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ============================================================
+//  AUTH
+// ============================================================
+function loginUser(username, password) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[0]).trim() === String(username).trim() &&
+          String(r[1]).trim() === String(password).trim()) {
+        return {
+          success: true, username: String(r[0]).trim(),
+          name: String(r[2]).trim(), branch: String(r[3]).trim(),
+          branchcode: String(r[4]).trim(), role: String(r[5]).trim() || "employee",
+          brand: String(r[6] || "").trim()   // ★ col 7
+        };
+      }
+    }
+    return { success: false, message: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// ============================================================
+//  EMPLOYEES
+// ============================================================
+function getEmployees() {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    if (!sheet) return { success: false, data: [] };
+    var data = sheet.getDataRange().getValues();
+    var out  = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!String(r[0]).trim()) continue;
+      out.push({ rowIndex: i+1, username: String(r[0]).trim(), password: String(r[1]).trim(),
+        name: String(r[2]).trim(), branch: String(r[3]).trim(),
+        branchcode: String(r[4]).trim(), role: String(r[5]).trim() || "employee",
+        brand: String(r[6] || "").trim(),  // ★ col 7
+        allowedTopics: (function(){ try{ return JSON.parse(String(r[7]||'[]')); }catch(e){ return []; } })()  // ★ col 8
+      });
+    }
+    return { success: true, data: out };
+  } catch(e) { return { success: false, data: [], message: e.message }; }
+}
+
+function addEmployee(emp) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
+    var allowedJson = JSON.stringify(emp.allowedTopics || []);
+    sheet.appendRow([emp.username, emp.password, emp.name, emp.branch, emp.branchcode,
+                     emp.role||"employee", emp.brand||"", allowedJson]);   // col8 = allowedTopics
+    return { success: true };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// ============================================================
+//  SELF REGISTRATION (role จะเป็น employee เสมอ)
+// ============================================================
+function registerUser(data) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
+
+    var username  = String(data.username  || "").trim();
+    var password  = String(data.password  || "").trim();
+    var name      = String(data.name      || "").trim();
+    var branch    = String(data.branch    || "").trim();
+    var branchcode= String(data.branchcode|| "").trim();
+    var brand     = String(data.brand     || "").trim();  // ★
+
+    if (!username || !password || !name || !branch || !branchcode) {
+      return { success: false, message: "กรุณากรอกข้อมูลให้ครบทุกช่อง" };
+    }
+    if (!brand) {
+      return { success: false, message: "กรุณาเลือกแบรนด์ที่สังกัด" };
+    }
+    if (username.length < 3)  return { success: false, message: "Username ต้องมีอย่างน้อย 3 ตัวอักษร" };
+    if (password.length < 4)  return { success: false, message: "Password ต้องมีอย่างน้อย 4 ตัวอักษร" };
+
+    // ตรวจสอบ username ซ้ำ
+    var rows = sheet.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]).trim().toLowerCase() === username.toLowerCase()) {
+        return { success: false, message: "Username นี้ถูกใช้ไปแล้ว กรุณาเลือก Username ใหม่" };
+      }
+    }
+
+    // เพิ่มข้อมูล — role = employee เสมอ, col7 = brand
+    sheet.appendRow([username, password, name, branch, branchcode, "employee", brand]);
+    return { success: true, message: "ลงทะเบียนสำเร็จ! กรุณาเข้าสู่ระบบ" };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function updateEmployee(emp) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
+    var data = sheet.getDataRange().getValues();
+    var allowedJson = JSON.stringify(emp.allowedTopics || []);
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]).trim() === String(emp.originalUsername).trim()) {
+        sheet.getRange(i+1,1,1,8).setValues([[
+          emp.username, emp.password, emp.name, emp.branch, emp.branchcode,
+          emp.role||"employee", emp.brand||"", allowedJson   // col8 = allowedTopics
+        ]]);
+        return { success: true };
+      }
+    }
+    return { success: false, message: "ไม่พบพนักงาน" };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+function deleteEmployee(username) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]).trim() === String(username).trim()) { sheet.deleteRow(i+1); return { success: true }; }
+    }
+    return { success: false, message: "ไม่พบพนักงาน" };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// ============================================================
+//  QUESTIONS
+// ============================================================
+function getQuestions() {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
+    if (!sheet) return { success: false, data: [], grouped: {} };
+    var data = sheet.getDataRange().getValues();
+    var out     = [];
+    var grouped = {};
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!String(r[0]).trim() && !String(r[1]).trim() && !String(r[2]).trim()) continue;
+      var title = String(r[0]).trim() || "ไม่มีหัวข้อ";
+      var q = {
+        title:        title,
+        id:           r[1] || i,
+        question:     String(r[2]).trim(),
+        opt1:         String(r[3]).trim(),
+        opt2:         String(r[4]).trim(),
+        opt3:         String(r[5]).trim(),
+        opt4:         String(r[6]).trim(),
+        answer:       parseInt(r[7]) || 1,
+        video_detail: String(r[8] || "").trim()
+      };
+      out.push(q);
+      if (!grouped[title]) grouped[title] = [];
+      grouped[title].push(q);
+    }
+    var topics = [];
+    var seen   = {};
+    out.forEach(function(q) {
+      if (!seen[q.title]) { seen[q.title] = true; topics.push(q.title); }
+    });
+    return { success: true, data: out, grouped: grouped, topics: topics };
+  } catch(e) { return { success: false, data: [], grouped: {}, topics: [], message: e.message }; }
+}
+
+function getQuestionsByTopic(title) {
+  try {
+    var res = getQuestions();
+    if (!res.success) return res;
+    var qs = (res.grouped[title] || []);
+    return { success: true, data: qs, count: qs.length };
+  } catch(e) { return { success: false, data: [], message: e.message }; }
+}
+
+// ============================================================
+//  BRAND FILTER — กรองหัวข้อให้เหมาะกับ brand ของ user
+//  brand = "" หรือ "all" = เห็นทุกหัวข้อ (Admin / ไม่กำหนด)
+// ============================================================
+var BRANDS = ["Samsung","Vivo","Honor","AIS","Oppo","Realme","Xiaomi","Infinix","Techno"];
+
+function _filterTopicsByBrand(topics, brand) {
+  if (!brand || brand === "" || brand.toLowerCase() === "all") return topics;
+  var b = brand.trim().toLowerCase();
+  return topics.filter(function(title) {
+    return title.trim().toLowerCase().indexOf(b) === 0;   // ขึ้นต้นด้วยชื่อ brand
+  });
+}
+
+function getQuestionsForUser(username) {
+  try {
+    var loginSheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+    var brand = "";
+    var allowedTopics = [];   // col 8 — ถ้ามีจะ override brand filter
+    if (loginSheet) {
+      var rows = loginSheet.getDataRange().getValues();
+      for (var i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]).trim() === String(username).trim()) {
+          brand = String(rows[i][6] || "").trim();
+          try { allowedTopics = JSON.parse(String(rows[i][7] || "[]")); } catch(e2) { allowedTopics = []; }
+          break;
+        }
+      }
+    }
+    var res = getQuestions();
+    if (!res.success) return res;
+
+    var filteredTopics;
+    if (allowedTopics && allowedTopics.length > 0) {
+      // ★ mode: เลือกหัวข้อเฉพาะ — ใช้ allowedTopics (exact match)
+      filteredTopics = res.topics.filter(function(t){ return allowedTopics.indexOf(t) > -1; });
+    } else {
+      // fallback: กรองตาม brand prefix
+      filteredTopics = _filterTopicsByBrand(res.topics, brand);
+    }
+
+    var filteredGrouped = {};
+    filteredTopics.forEach(function(t){ filteredGrouped[t] = res.grouped[t] || []; });
+    var filteredData = [];
+    filteredTopics.forEach(function(t){ filteredGrouped[t].forEach(function(q){ filteredData.push(q); }); });
+    return { success: true, data: filteredData, grouped: filteredGrouped, topics: filteredTopics, brand: brand };
+  } catch(e) { return { success: false, data: [], grouped: {}, topics: [], message: e.message }; }
+}
+
+function getPassedExams(username) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (!sheet) return { success: true, passed: [], attempts: {} };
+    var data  = sheet.getDataRange().getValues();
+    var passed   = [];
+    var attempts = {}; // { examTitle: count }
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[2]).trim() !== String(username).trim()) continue;
+      var examTitle = String(r[10] || "").trim();
+      if (!examTitle) continue;
+      // นับทุกครั้งที่สอบ (ผ่านหรือไม่ผ่าน)
+      attempts[examTitle] = (attempts[examTitle] || 0) + 1;
+      // เก็บว่าหัวข้อไหนผ่านแล้ว
+      if (String(r[7]).trim() === "ผ่าน" && passed.indexOf(examTitle) === -1) {
+        passed.push(examTitle);
+      }
+    }
+    // ดึง examLimits จาก Config ด้วย
+    var cfg    = _readConfig();
+    var limRaw = String(cfg["examLimits"] || "{}");
+    var limits = {};
+    try { limits = JSON.parse(limRaw); } catch(e2) { limits = {}; }
+    return { success: true, passed: passed, attempts: attempts, limits: limits };
+  } catch(e) { return { success: true, passed: [], attempts: {}, limits: {} }; }
+}
+
+function addQuestion(q) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
+    if (!sheet) return { success: false, message: "ไม่พบชีท Question" };
+    var nextId = sheet.getLastRow();
+    sheet.appendRow([
+      q.title || "ไม่มีหัวข้อ",
+      nextId,
+      q.question, q.opt1, q.opt2, q.opt3, q.opt4, q.answer, q.video_detail||""
+    ]);
+    return { success: true };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+function updateQuestion(q) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
+    if (!sheet) return { success: false, message: "ไม่พบชีท Question" };
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][1]).trim() === String(q.id).trim()) {
+        sheet.getRange(i+1,1,1,9).setValues([[
+          q.title || String(data[i][0]).trim(),
+          q.id, q.question, q.opt1, q.opt2, q.opt3, q.opt4, q.answer, q.video_detail||""
+        ]]);
+        return { success: true };
+      }
+    }
+    return { success: false, message: "ไม่พบข้อสอบ" };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+function deleteQuestion(qId) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
+    if (!sheet) return { success: false, message: "ไม่พบชีท Question" };
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][1]).trim() === String(qId).trim()) { sheet.deleteRow(i+1); return { success: true }; }
+    }
+    return { success: false, message: "ไม่พบข้อสอบ" };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// ============================================================
+//  CONFIG
+// ============================================================
+function _getConfigSheet() {
+  var ss    = getSpreadsheet();
+  var sheet = ss.getSheetByName("Config");
+  if (!sheet) {
+    sheet = ss.insertSheet("Config");
+    sheet.getRange("A1:B6").setValues([
+      ["passPercent",  70],
+      ["examOpen",     true],
+      ["certEnabled",  false],
+      ["certSlideId",  DEFAULT_SLIDE_ID],
+      ["certFolderId", DEFAULT_FOLDER_ID],
+      ["requireUserPassword", false]
+    ]);
+  }
+  return sheet;
+}
+
+function _readConfig() {
+  var data = _getConfigSheet().getDataRange().getValues();
+  var cfg  = {};
+  data.forEach(function(r){ cfg[String(r[0])] = r[1]; });
+  return cfg;
+}
+
+function _upsertConfig(key, val) {
+  var sheet = _getConfigSheet();
+  var data  = sheet.getDataRange().getValues();
+  for (var i = 0; i < data.length; i++) {
+    if (String(data[i][0]) === key) { sheet.getRange(i+1,2).setValue(val); return; }
+  }
+  sheet.appendRow([key, val]);
+}
+
+function getUserLoginMode() {
+  try {
+    var cfg = _readConfig();
+    return { success: true, requirePassword: cfg["requireUserPassword"] === true || String(cfg["requireUserPassword"]).toLowerCase() === "true" };
+  } catch(e) { return { success: false, requirePassword: true, message: e.message }; }
+}
+
+function setUserLoginMode(requirePassword, adminUsername, adminPassword) {
+  try {
+    var auth = loginUser(adminUsername, adminPassword);
+    if (!auth || !auth.success || auth.role !== "admin") return { success: false, message: "ต้องยืนยันบัญชีผู้ดูแลระบบก่อนเปลี่ยนโหมด Login" };
+    var enabled = requirePassword === true || String(requirePassword).toLowerCase() === "true";
+    _upsertConfig("requireUserPassword", enabled);
+    return { success: true, requirePassword: enabled };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+function getExamConfig() {
+  try {
+    var cfg = _readConfig();
+    var limRaw = String(cfg["examLimits"] || "{}");
+    var limits = {};
+    try { limits = JSON.parse(limRaw); } catch(e2) { limits = {}; }
+    var scRaw = String(cfg["examScores"] || "{}");
+    var scores = {};
+    try { scores = JSON.parse(scRaw); } catch(e3) { scores = {}; }
+    return {
+      success:      true,
+      passPercent:  parseFloat(cfg["passPercent"]) || 70,
+      examOpen:     cfg["examOpen"] === true  || String(cfg["examOpen"]).toLowerCase()  === "true",
+      certEnabled:  cfg["certEnabled"] === true || String(cfg["certEnabled"]).toLowerCase() === "true",
+      certSlideId:  String(cfg["certSlideId"]  || DEFAULT_SLIDE_ID).trim(),
+      certFolderId: String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim(),
+      examLimits:    limits,
+      examScores:    scores,
+      maxViolations: parseInt(cfg["maxViolations"]) || 3
+    };
+  } catch(e) {
+    return { success: true, passPercent: 70, examOpen: true, certEnabled: false, certSlideId: "", certFolderId: "", examLimits: {}, examScores: {}, maxViolations: 3 };
+  }
+}
+
+// บันทึกจำนวนครั้งสอบแต่ละหัวข้อ limits = { "หัวข้อ": จำนวนครั้ง, ... }  0 = ไม่จำกัด
+function saveExamLimits(limits) {
+  try {
+    _upsertConfig("examLimits", JSON.stringify(limits || {}));
+    return { success: true };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// คะแนนต่อข้อแต่ละหัวข้อ scores = { "หัวข้อA": 1, "หัวข้อB": 2, ... }  0 = ใช้ % ปกติ
+function saveExamScores(scores) {
+  try {
+    _upsertConfig("examScores", JSON.stringify(scores || {}));
+    return { success: true };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+function saveExamConfig(cfg) {
+  try {
+    _upsertConfig("passPercent",    cfg.passPercent);
+    _upsertConfig("examOpen",       cfg.examOpen);
+    _upsertConfig("maxViolations",  cfg.maxViolations || 3);
+    return { success: true };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+function saveCertConfig(certCfg) {
+  try {
+    _upsertConfig("certEnabled",  certCfg.certEnabled);
+    _upsertConfig("certSlideId",  certCfg.slideId  || "");
+    _upsertConfig("certFolderId", certCfg.folderId || "");
+    return { success: true };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// ============================================================
+//  DATABASE
+// ============================================================
+function _ensureDbHeaders(sheet) {
+  var lastCol = sheet.getLastColumn() || 13;
+  var hdr = sheet.getRange(1,1,1,Math.max(lastCol,13)).getValues()[0];
+  if (!hdr[0]  || hdr[0]  === "") sheet.getRange(1,1).setValue("id");
+  if (!hdr[1]  || hdr[1]  === "") sheet.getRange(1,2).setValue("name");
+  if (!hdr[2]  || hdr[2]  === "") sheet.getRange(1,3).setValue("username");
+  if (!hdr[3]  || hdr[3]  === "") sheet.getRange(1,4).setValue("branch");
+  if (!hdr[4]  || hdr[4]  === "") sheet.getRange(1,5).setValue("branchcode");
+  if (!hdr[5]  || hdr[5]  === "") sheet.getRange(1,6).setValue("score");
+  if (!hdr[6]  || hdr[6]  === "") sheet.getRange(1,7).setValue("percent");
+  if (!hdr[7]  || hdr[7]  === "") sheet.getRange(1,8).setValue("status");
+  if (!hdr[8]  || hdr[8]  === "") sheet.getRange(1,9).setValue("date");
+  if (!hdr[9]  || hdr[9]  === "") sheet.getRange(1,10).setValue("time");
+  if (!hdr[10] || hdr[10] === "") sheet.getRange(1,11).setValue("examTitle");
+  if (!hdr[11] || hdr[11] === "") sheet.getRange(1,12).setValue("certUrl");
+  if (!hdr[12] || hdr[12] === "") sheet.getRange(1,13).setValue("certFileId");
+}
+
+function getDatabase() {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (!sheet) return { success: false, data: [] };
+    var data = sheet.getDataRange().getValues();
+    var tz   = Session.getScriptTimeZone();
+    var out  = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!String(r[0]).trim()) continue;
+      // format date — รองรับทั้ง Date object และ string
+      var dateVal = r[8];
+      var dateStr = "";
+      if (dateVal instanceof Date) {
+        dateStr = Utilities.formatDate(dateVal, tz, "yyyy-MM-dd");
+      } else {
+        dateStr = String(dateVal).trim().split(" ")[0].split("T")[0]; // ตัด timestamp ออก
+      }
+      var timeVal = r[9];
+      var timeStr = "";
+      if (timeVal instanceof Date) {
+        timeStr = Utilities.formatDate(timeVal, tz, "HH:mm");
+      } else {
+        timeStr = String(timeVal).trim();
+      }
+      // format percent — col G เก็บเป็นตัวเลขล้วน เช่น 95 → "95%"
+      var pctRaw = r[6];
+      var pctStr = "";
+      if (typeof pctRaw === "number") {
+        // ป้องกัน Sheets แปลง 95 → 0.95 ถ้า column format เป็น %
+        var pctNum = pctRaw < 2 ? Math.round(pctRaw * 100) : Math.round(pctRaw);
+        pctStr = pctNum + "%";
+      } else {
+        var pctClean = String(pctRaw).trim().replace(/%/g, "");
+        var pctN = parseFloat(pctClean) || 0;
+        if (pctN > 0 && pctN < 2) pctN = Math.round(pctN * 100);
+        pctStr = Math.round(pctN) + "%";
+      }
+      out.push({
+        rowIndex:   i+1,
+        id:         r[0],
+        name:       String(r[1]).trim(),
+        username:   String(r[2]).trim(),
+        branch:     String(r[3]).trim(),
+        branchcode: String(r[4]).trim(),
+        score:      parseFloat(r[5])||0,
+        percent:    pctStr,
+        status:     String(r[7]).trim(),
+        date:       dateStr,
+        time:       timeStr,
+        examTitle:  String(r[10]||"").trim(),
+        certUrl:    String(r[11]||"").trim(),
+        certFileId: String(r[12]||"").trim()
+      });
+    }
+    return { success: true, data: out };
+  } catch(e) { return { success: false, data: [], message: e.message }; }
+}
+
+function saveExamResult(result) {
+  try {
+    var ss    = getSpreadsheet();
+    var sheet = ss.getSheetByName(SHEET_DATABASE);
+    if (!sheet) {
+      sheet = ss.insertSheet(SHEET_DATABASE);
+      sheet.appendRow(["id","name","username","branch","branchcode","score","percent","status","date","time","examTitle","certUrl","certFileId"]);
+    }
+    _ensureDbHeaders(sheet);
+    // ★ ไม่ต้อง setNumberFormat เพราะ percent เก็บเป็นตัวเลขล้วน (95 ไม่ใช่ "95%")
+    var now     = new Date();
+    var dateStr = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    var timeStr = Utilities.formatDate(now, Session.getScriptTimeZone(), "HH:mm");
+    var nextId  = sheet.getLastRow();
+    var newRow  = nextId + 1;
+
+    // ★ score = rawScore (คะแนนจริง) ถ้ามี, fallback เป็น percent ตัวเลข
+    var scoreVal = (result.rawScore !== undefined && result.rawScore !== null)
+                   ? result.rawScore
+                   : (parseFloat(result.score) || 0);
+
+    // ★ เก็บ percent เป็นตัวเลขล้วน (เช่น 95) ไม่ใช่ "95%"
+    // เพื่อป้องกัน Google Sheets แปลง "95%" → 0.95 โดยอัตโนมัติ
+    var pctNum = parseFloat(String(result.percent||"0").replace(/%/g,"")) || 0;
+    // ถ้า percent ส่งมาเป็น decimal เช่น 0.95 ให้คูณ 100
+    if (pctNum > 0 && pctNum <= 1) pctNum = Math.round(pctNum * 100);
+    pctNum = Math.round(pctNum); // ตัดทศนิยม
+
+    sheet.appendRow([
+      nextId, result.name, result.username, result.branch, result.branchcode,
+      scoreVal, pctNum, result.status, dateStr, timeStr,
+      result.examTitle || "",
+      "", ""
+    ]);
+    var certUrl = "";
+    var cfg     = _readConfig();
+    var certOn  = cfg["certEnabled"] === true || String(cfg["certEnabled"]).toLowerCase() === "true";
+    if (certOn && result.status === "ผ่าน") {
+      var cr = _generateCert({
+        rowIndex:   newRow,
+        name:       result.name,
+        username:   result.username,
+        branch:     result.branch,
+        branchcode: result.branchcode,
+        percent:    result.percent,
+        date:       dateStr,
+        examTitle:  result.examTitle || ""
+      });
+      if (cr.success) certUrl = cr.url;
+    }
+    return { success: true, certUrl: certUrl };
+  } catch(e) { return { success: false, message: e.message }; }
+}
+
+// ============================================================
+//  ★ NEW: ANSWER LOG — ชีท "Save"
+//
+//  Columns:
+//    A: logId     B: username   C: name        D: branch
+//    E: branchcode  F: examTitle  G: date       H: time
+//    I: status    J: percent
+//    K onwards: Q{n}_id | Q{n}_question | Q{n}_selected | Q{n}_correct | Q{n}_isRight
+//
+//  เก็บ dynamic columns ตามจำนวนข้อสอบจริง
+// ============================================================
+
+/**
+ * saveAnswerLog — บันทึกคำตอบรายข้อของผู้สอบ
+ * @param {Object} logData {
+ *   username, name, branch, branchcode, examTitle, status, percent,
+ *   answers: [ { qId, question, selected, selectedText, correctNum, correctText, isRight } ]
+ * }
+ */
+function saveAnswerLog(logData) {
+  try {
+    var ss    = getSpreadsheet();
+    var sheet = ss.getSheetByName(SHEET_SAVE);
+
+    var now      = new Date();
+    var dateStr  = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    var timeStr  = Utilities.formatDate(now, Session.getScriptTimeZone(), "HH:mm:ss");
+    var answers  = logData.answers || [];
+    var numQ     = answers.length;
+
+    // ── สร้าง / ตรวจ headers ──────────────────────────────
+    if (!sheet) {
+      sheet = ss.insertSheet(SHEET_SAVE);
+    }
+
+    // สร้าง header row ถ้ายังว่าง หรือจำนวน col น้อยเกิน
+    var neededCols = 10 + numQ * 5;  // 10 base cols + 5 cols per question
+    var currentCols = sheet.getLastColumn() || 0;
+    var lastRow     = sheet.getLastRow()    || 0;
+
+    if (lastRow === 0) {
+      // สร้าง header
+      var hdr = ["logId","username","name","branch","branchcode","examTitle","date","time","status","percent"];
+      for (var qi = 0; qi < numQ; qi++) {
+        var n = qi + 1;
+        hdr.push("Q"+n+"_id","Q"+n+"_คำถาม","Q"+n+"_ที่เลือก","Q"+n+"_เฉลย","Q"+n+"_ผลลัพธ์");
+      }
+      sheet.appendRow(hdr);
+    } else if (currentCols < neededCols) {
+      // ขยาย header เพิ่ม Q columns ที่ขาด
+      var existingCols = sheet.getRange(1, 1, 1, currentCols).getValues()[0];
+      var addFrom = currentCols + 1;
+      var existingQCount = Math.floor((currentCols - 10) / 5);
+      for (var qi2 = existingQCount; qi2 < numQ; qi2++) {
+        var n2 = qi2 + 1;
+        var colStart = 10 + qi2 * 5 + 1;
+        sheet.getRange(1, colStart, 1, 5).setValues([[
+          "Q"+n2+"_id","Q"+n2+"_คำถาม","Q"+n2+"_ที่เลือก","Q"+n2+"_เฉลย","Q"+n2+"_ผลลัพธ์"
+        ]]);
+      }
+    }
+
+    // ── สร้าง data row ────────────────────────────────────
+    var logId = sheet.getLastRow(); // auto increment
+    var row = [
+      logId,
+      logData.username  || "",
+      logData.name      || "",
+      logData.branch    || "",
+      logData.branchcode|| "",
+      logData.examTitle || "",
+      dateStr, timeStr,
+      logData.status    || "",
+      logData.percent   || ""
+    ];
+
+    answers.forEach(function(a) {
+      row.push(
+        String(a.qId    || ""),
+        String(a.question      || "").substring(0, 200),  // ตัดไม่เกิน 200 ตัว
+        a.selectedText  || ("ข้อ " + a.selected),
+        a.correctText   || ("ข้อ " + a.correctNum),
+        a.isRight ? "✅ ถูก" : "❌ ผิด"
+      );
+    });
+
+    sheet.appendRow(row);
+    return { success: true, logId: logId };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+/**
+ * getAnswerLogByUser — ดึง log คำตอบของ user คนเดียว
+ * ส่งคืน array ของ log พร้อม answers parsed
+ */
+function getAnswerLogByUser(username) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_SAVE);
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, data: [] };
+
+    var data = sheet.getDataRange().getValues();
+    var hdr  = data[0];
+    var out  = [];
+
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[1]).trim() !== String(username).trim()) continue;
+
+      var log = {
+        logId:     r[0],
+        username:  String(r[1]).trim(),
+        name:      String(r[2]).trim(),
+        branch:    String(r[3]).trim(),
+        branchcode:String(r[4]).trim(),
+        examTitle: String(r[5]).trim(),
+        date:      String(r[6]).trim(),
+        time:      String(r[7]).trim(),
+        status:    String(r[8]).trim(),
+        percent:   String(r[9]).trim(),
+        answers:   []
+      };
+
+      // parse Q cols
+      for (var c = 10; c < hdr.length; c += 5) {
+        if (!hdr[c]) break;
+        log.answers.push({
+          qId:          String(r[c]   || "").trim(),
+          question:     String(r[c+1] || "").trim(),
+          selected:     String(r[c+2] || "").trim(),
+          correct:      String(r[c+3] || "").trim(),
+          result:       String(r[c+4] || "").trim()
+        });
+      }
+      out.push(log);
+    }
+    return { success: true, data: out };
+  } catch(e) { return { success: false, data: [], message: e.message }; }
+}
+
+/**
+ * getAnswerLogByExamAndUser — ดึง log ล่าสุดของ user + examTitle
+ */
+function getAnswerLogByExamAndUser(username, examTitle) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_SAVE);
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, data: null };
+
+    var data = sheet.getDataRange().getValues();
+    var hdr  = data[0];
+    var found = null;
+
+    // วนจากล่างขึ้น เพื่อเอาอันล่าสุด
+    for (var i = data.length - 1; i >= 1; i--) {
+      var r = data[i];
+      if (String(r[1]).trim() !== String(username).trim()) continue;
+      if (String(r[5]).trim() !== String(examTitle).trim()) continue;
+
+      found = {
+        logId:     r[0],
+        username:  String(r[1]).trim(),
+        name:      String(r[2]).trim(),
+        branch:    String(r[3]).trim(),
+        examTitle: String(r[5]).trim(),
+        date:      String(r[6]).trim(),
+        time:      String(r[7]).trim(),
+        status:    String(r[8]).trim(),
+        percent:   String(r[9]).trim(),
+        answers:   []
+      };
+
+      for (var c = 10; c < hdr.length; c += 5) {
+        if (!hdr[c]) break;
+        found.answers.push({
+          qId:      String(r[c]   || "").trim(),
+          question: String(r[c+1] || "").trim(),
+          selected: String(r[c+2] || "").trim(),
+          correct:  String(r[c+3] || "").trim(),
+          result:   String(r[c+4] || "").trim()
+        });
+      }
+      break;
+    }
+    return { success: true, data: found };
+  } catch(e) { return { success: false, data: null, message: e.message }; }
+}
+
+// ============================================================
+//  ★ NEW: ANSWER ANALYSIS
+//  วิเคราะห์ว่าข้อไหนตอบผิดมาก/น้อย ควรปรับปรุงหรือไม่
+// ============================================================
+
+/**
+ * getAnswerAnalysis — วิเคราะห์อัตราการตอบถูก/ผิดรายข้อ
+ * ส่งคืน { success, topics: [ { title, questions: [ {...stats} ] } ] }
+ */
+function getAnswerAnalysis() {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_SAVE);
+    if (!sheet || sheet.getLastRow() < 2) {
+      return { success: true, topics: [], totalResponses: 0 };
+    }
+
+    var data = sheet.getDataRange().getValues();
+    var hdr  = data[0];
+
+    // ── 1. รวบรวม stats รายข้อ: { qId: { question, correct, total, examTitle } }
+    var qStats = {};   // key = qId
+    var totalResponses = 0;
+
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!String(r[0]).trim()) continue;
+      totalResponses++;
+      var examTitle = String(r[5]).trim();
+
+      for (var c = 10; c < hdr.length; c += 5) {
+        if (!hdr[c] || !r[c]) break;
+        var qId       = String(r[c]  || "").trim();
+        var question  = String(r[c+1]|| "").trim();
+        var isRight   = String(r[c+4]|| "").indexOf("✅") > -1;
+
+        if (!qId) continue;
+        if (!qStats[qId]) {
+          qStats[qId] = { qId: qId, question: question, examTitle: examTitle, correct: 0, total: 0 };
+        }
+        qStats[qId].total++;
+        if (isRight) qStats[qId].correct++;
+      }
+    }
+
+    // ── 2. จัด group ตาม examTitle ─────────────────────────
+    var topicMap = {};
+    Object.keys(qStats).forEach(function(qId) {
+      var s = qStats[qId];
+      var t = s.examTitle || "ไม่ระบุ";
+      if (!topicMap[t]) topicMap[t] = [];
+      var pct = s.total > 0 ? Math.round(s.correct / s.total * 100) : 0;
+
+      // จัดระดับ
+      var level, levelColor, advice;
+      if (pct >= 80) {
+        level = "ดีมาก"; levelColor = "#059669";
+        advice = "คำถามข้อนี้อยู่ในระดับที่เหมาะสม ผู้สอบเข้าใจดี";
+      } else if (pct >= 60) {
+        level = "พอใช้"; levelColor = "#d97706";
+        advice = "ควรทบทวนเนื้อหาที่เกี่ยวข้องกับคำถามนี้ในสื่อการเรียน";
+      } else if (pct >= 40) {
+        level = "ควรปรับปรุง"; levelColor = "#dc2626";
+        advice = "ผู้สอบส่วนใหญ่ตอบผิด ควรพิจารณาปรับคำถามหรือเพิ่มการอบรม";
+      } else {
+        level = "ต้องแก้ไขด่วน"; levelColor = "#7f1d1d";
+        advice = "อัตราผิดสูงมาก ควรตรวจสอบความถูกต้องของเฉลยหรือปรับปรุงคำถามใหม่";
+      }
+
+      topicMap[t].push({
+        qId:       s.qId,
+        question:  s.question,
+        correct:   s.correct,
+        total:     s.total,
+        pct:       pct,
+        level:     level,
+        levelColor:levelColor,
+        advice:    advice
+      });
+    });
+
+    // ── 3. เรียงลำดับแต่ละ topic ตาม pct จากน้อย→มาก ──────
+    var topics = Object.keys(topicMap).map(function(t) {
+      var qs = topicMap[t].sort(function(a,b){ return a.pct - b.pct; });
+      var totalCorrect = qs.reduce(function(s,q){ return s + q.correct; }, 0);
+      var totalAns     = qs.reduce(function(s,q){ return s + q.total;   }, 0);
+      var overallPct   = totalAns > 0 ? Math.round(totalCorrect / totalAns * 100) : 0;
+      return {
+        title:       t,
+        questions:   qs,
+        overallPct:  overallPct,
+        totalAns:    totalAns,
+        needsAttention: qs.filter(function(q){ return q.pct < 60; }).length
+      };
+    });
+
+    return { success: true, topics: topics, totalResponses: totalResponses };
+  } catch(e) {
+    return { success: false, topics: [], message: e.message };
+  }
+}
+
+// ============================================================
+//  ★ REPORT DATA — หน้ารายงานการสอบ
+// ============================================================
+function getReportData() {
+  try {
+    var ss        = getSpreadsheet();
+    var tz        = Session.getScriptTimeZone();
+    var loginSheet = ss.getSheetByName(SHEET_LOGIN);
+    var dbSheet    = ss.getSheetByName(SHEET_DATABASE);
+    var saveSheet  = ss.getSheetByName(SHEET_SAVE);
+
+    // ── พนักงานทั้งหมด (role=employee) พร้อม brand+allowedTopics ─
+    var employees = [];
+    if (loginSheet) {
+      var lRows = loginSheet.getDataRange().getValues();
+      for (var i = 1; i < lRows.length; i++) {
+        var lr = lRows[i];
+        if (!String(lr[0]).trim()) continue;
+        var role = String(lr[5]||"employee").trim().toLowerCase();
+        if (role === "admin") continue;
+        var at = [];
+        try { at = JSON.parse(String(lr[7]||"[]")); } catch(e2) {}
+        employees.push({
+          username:      String(lr[0]).trim(),
+          name:          String(lr[2]).trim(),
+          branch:        String(lr[3]).trim(),
+          branchcode:    String(lr[4]).trim(),
+          brand:         String(lr[6]||"").trim(),
+          allowedTopics: at
+        });
+      }
+    }
+
+    // ── ผลสอบจาก Database ─────────────────────────────────────
+    var dbRows = [];
+    if (dbSheet && dbSheet.getLastRow() > 1) {
+      var dbData = dbSheet.getDataRange().getValues();
+      for (var d = 1; d < dbData.length; d++) {
+        var dr = dbData[d];
+        if (!String(dr[0]).trim()) continue;
+        var dv = dr[8]; var ds = "";
+        if (dv instanceof Date) ds = Utilities.formatDate(dv, tz, "yyyy-MM-dd");
+        else { ds = String(dv).trim().split("T")[0].split(" ")[0]; }
+        var tv = dr[9]; var ts = "";
+        if (tv instanceof Date) ts = Utilities.formatDate(tv, tz, "HH:mm");
+        else ts = String(tv).trim();
+        var pctRaw2 = dr[6];
+        var pctStr2 = "";
+        if (typeof pctRaw2 === "number") {
+          var pn2 = pctRaw2 < 2 ? Math.round(pctRaw2 * 100) : Math.round(pctRaw2);
+          pctStr2 = pn2 + "%";
+        } else {
+          var pc2 = parseFloat(String(pctRaw2).replace(/%/g,"")) || 0;
+          if (pc2 > 0 && pc2 < 2) pc2 = Math.round(pc2 * 100);
+          pctStr2 = Math.round(pc2) + "%";
+        }
+        dbRows.push({
+          username:  String(dr[2]).trim(),
+          name:      String(dr[1]).trim(),
+          branch:    String(dr[3]).trim(),
+          score:     parseFloat(dr[5])||0,
+          percent:   pctStr2,
+          status:    String(dr[7]).trim(),
+          date:      ds,
+          time:      ts,
+          examTitle: String(dr[10]||"").trim()
+        });
+      }
+    }
+
+    // ── top-3 wrong questions จาก Save sheet ──────────────────
+    var qStats = {};
+    if (saveSheet && saveSheet.getLastRow() > 1) {
+      var sData = saveSheet.getDataRange().getValues();
+      var sHdr  = sData[0];
+      for (var si = 1; si < sData.length; si++) {
+        var sr = sData[si];
+        if (!String(sr[0]).trim()) continue;
+        var et = String(sr[5]).trim();
+        for (var sc = 10; sc < sHdr.length; sc += 5) {
+          if (!sHdr[sc] || !sr[sc]) break;
+          var qId  = String(sr[sc]||"").trim();
+          var qTxt = String(sr[sc+1]||"").trim();
+          var ok   = String(sr[sc+4]||"").indexOf("✅") > -1;
+          if (!qId) continue;
+          if (!qStats[qId]) qStats[qId] = { qId:qId, question:qTxt, examTitle:et, correct:0, total:0 };
+          qStats[qId].total++;
+          if (ok) qStats[qId].correct++;
+        }
+      }
+    }
+    // จัด top-3 ผิดมากสุด per topic
+    var wrongByTopic = {};
+    Object.keys(qStats).forEach(function(qId) {
+      var s = qStats[qId];
+      var t = s.examTitle || "ไม่ระบุ";
+      if (!wrongByTopic[t]) wrongByTopic[t] = [];
+      wrongByTopic[t].push({ qId:s.qId, question:s.question, correct:s.correct, total:s.total,
+        wrongPct: s.total > 0 ? Math.round((s.total-s.correct)/s.total*100) : 0 });
+    });
+    Object.keys(wrongByTopic).forEach(function(t) {
+      wrongByTopic[t].sort(function(a,b){ return b.wrongPct - a.wrongPct; });
+      wrongByTopic[t] = wrongByTopic[t].slice(0,3);
+    });
+
+    return {
+      success:      true,
+      employees:    employees,
+      dbRows:       dbRows,
+      wrongByTopic: wrongByTopic
+    };
+  } catch(e) {
+    return { success: false, message: e.message, employees:[], dbRows:[], wrongByTopic:{} };
+  }
+}
+function _getToken() { return ScriptApp.getOAuthToken(); }
+
+function _apiGet(url) {
+  var res = UrlFetchApp.fetch(url, { headers: { Authorization: "Bearer " + _getToken() }, muteHttpExceptions: true });
+  return JSON.parse(res.getContentText());
+}
+function _apiPost(url, payload) {
+  var res = UrlFetchApp.fetch(url, { method:"post", headers:{ Authorization:"Bearer "+_getToken(), "Content-Type":"application/json" }, payload:JSON.stringify(payload), muteHttpExceptions:true });
+  return JSON.parse(res.getContentText());
+}
+function _apiPatch(url, payload) {
+  var res = UrlFetchApp.fetch(url, { method:"patch", headers:{ Authorization:"Bearer "+_getToken(), "Content-Type":"application/json" }, payload:JSON.stringify(payload), muteHttpExceptions:true });
+  return JSON.parse(res.getContentText());
+}
+function _apiDelete(url) {
+  UrlFetchApp.fetch(url, { method:"delete", headers:{ Authorization:"Bearer "+_getToken() }, muteHttpExceptions:true });
+}
+
+function _copyFile(fileId, fileName, folderId) {
+  var res = _apiPost("https://www.googleapis.com/drive/v3/files/" + fileId + "/copy", { name:fileName, parents:[folderId] });
+  if (!res.id) throw new Error("Copy file failed: " + JSON.stringify(res));
+  return res.id;
+}
+
+function _replaceSlidePlaceholders(presentationId, replacements) {
+  var requests = [];
+  Object.keys(replacements).forEach(function(ph) {
+    requests.push({ replaceAllText:{ containsText:{ text:ph, matchCase:false }, replaceText:replacements[ph] } });
+  });
+  var res = _apiPost("https://slides.googleapis.com/v1/presentations/" + presentationId + ":batchUpdate", { requests:requests });
+  if (res.error) throw new Error("Slides batchUpdate failed: " + res.error.message);
+}
+
+function _exportAsPdf(fileId) {
+  var res = UrlFetchApp.fetch(
+    "https://www.googleapis.com/drive/v3/files/" + fileId + "/export?mimeType=application/pdf",
+    { headers:{ Authorization:"Bearer "+_getToken() }, muteHttpExceptions:true }
+  );
+  if (res.getResponseCode() !== 200) throw new Error("Export PDF failed: " + res.getContentText());
+  return res.getBlob().setName("cert.pdf");
+}
+
+function _uploadPdf(pdfBlob, fileName, folderId) {
+  var metadata = { name:fileName+".pdf", mimeType:"application/pdf", parents:[folderId] };
+  var boundary = "----CertBoundary";
+  var body = "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/pdf\r\n\r\n";
+  var bodyBytes = Utilities.newBlob(body).getBytes();
+  var pdfBytes  = pdfBlob.getBytes();
+  var endBytes  = Utilities.newBlob("\r\n--"+boundary+"--").getBytes();
+  var fullBytes = bodyBytes.concat(pdfBytes).concat(endBytes);
+  var res = UrlFetchApp.fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+    { method:"post", headers:{ Authorization:"Bearer "+_getToken(), "Content-Type":"multipart/related; boundary="+boundary }, payload:Utilities.newBlob(fullBytes).getBytes(), muteHttpExceptions:true }
+  );
+  var json = JSON.parse(res.getContentText());
+  if (!json.id) throw new Error("Upload PDF failed: " + JSON.stringify(json));
+  return json.id;
+}
+
+function _setPublicRead(fileId) {
+  _apiPost("https://www.googleapis.com/drive/v3/files/"+fileId+"/permissions", { role:"reader", type:"anyone" });
+}
+
+function _trashFile(fileId) {
+  try { _apiPatch("https://www.googleapis.com/drive/v3/files/"+fileId, { trashed:true }); } catch(e) {}
+}
+
+function _deleteOldCerts(fileName, folderId) {
+  try {
+    var q = encodeURIComponent("name='"+fileName+".pdf' and '"+folderId+"' in parents and trashed=false");
+    var res = _apiGet("https://www.googleapis.com/drive/v3/files?q="+q+"&fields=files(id)");
+    if (res.files) res.files.forEach(function(f){ _trashFile(f.id); });
+  } catch(e) {}
+}
+
+function _generateCert(data) {
+  var cfg      = _readConfig();
+  var slideId  = String(cfg["certSlideId"]  || DEFAULT_SLIDE_ID).trim();
+  var folderId = String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim();
+  if (!slideId)  return { success:false, message:"ยังไม่ได้ตั้งค่า Slide ID" };
+  if (!folderId) return { success:false, message:"ยังไม่ได้ตั้งค่า Folder ID" };
+
+  var fileName = "เกียรติบัตร_" + data.name + "_" + (data.examTitle||"") + "_" + data.date.replace(/-/g,"");
+  _deleteOldCerts(fileName, folderId);
+  var copyId = _copyFile(slideId, fileName, folderId);
+  _replaceSlidePlaceholders(copyId, {
+    "{{ชื่อ}}":         data.name       || "",
+    "{{สาขา}}":         data.branch     || "",
+    "{{รหัสสาขา}}":     data.branchcode || "",
+    "{{คะแนน}}":        data.percent    || "",
+    "{{วันที่}}":       data.date       || "",
+    "{{หัวข้อสอบ}}":    data.examTitle  || ""
+  });
+  var pdfBlob = _exportAsPdf(copyId);
+  var pdfId   = _uploadPdf(pdfBlob, fileName, folderId);
+  _setPublicRead(pdfId);
+  _trashFile(copyId);
+  var pdfUrl = "https://drive.google.com/file/d/" + pdfId + "/view";
+  if (data.rowIndex) {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (sheet) {
+      _ensureDbHeaders(sheet);
+      sheet.getRange(data.rowIndex, 12).setValue(pdfUrl);
+      sheet.getRange(data.rowIndex, 13).setValue(pdfId);
+    }
+  }
+  return { success:true, url:pdfUrl, fileId:pdfId };
+}
+
+function generateCertificateForRow(rowIndex) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (!sheet) return { success:false, message:"ไม่พบชีท Database" };
+    var r = sheet.getRange(rowIndex,1,1,13).getValues()[0];
+    if (!String(r[0]).trim()) return { success:false, message:"ไม่พบข้อมูลในแถวนี้" };
+    return _generateCert({
+      rowIndex:   rowIndex,
+      name:       String(r[1]).trim(),
+      username:   String(r[2]).trim(),
+      branch:     String(r[3]).trim(),
+      branchcode: String(r[4]).trim(),
+      percent:    String(r[6]).trim(),
+      date:       String(r[8]).trim(),
+      examTitle:  String(r[10]||"").trim()
+    });
+  } catch(e) { return { success:false, message:e.message }; }
+}
+
+function searchCertificates(keyword) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (!sheet) return { success:true, data:[] };
+    var data = sheet.getDataRange().getValues();
+    var kw   = String(keyword).trim().toLowerCase();
+    var searchAll = (kw === "");
+    var out  = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!String(r[0]).trim()) continue;
+      if (searchAll && String(r[7]).trim() !== "ผ่าน") continue;
+      if (!searchAll) {
+        if (String(r[1]).toLowerCase().indexOf(kw) === -1 &&
+            String(r[2]).toLowerCase().indexOf(kw) === -1) continue;
+      }
+      out.push({
+        rowIndex:   i+1, id:r[0],
+        name:       String(r[1]).trim(), username:String(r[2]).trim(),
+        branch:     String(r[3]).trim(), branchcode:String(r[4]).trim(),
+        percent:    String(r[6]).trim(), status:String(r[7]).trim(),
+        date:       String(r[8]).trim(), examTitle:String(r[10]||"").trim(),
+        certUrl:    String(r[11]||"").trim(), certFileId:String(r[12]||"").trim()
+      });
+    }
+    return { success:true, data:out };
+  } catch(e) { return { success:false, data:[], message:e.message }; }
+}
+
+function getMyCertificates(username) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (!sheet) return { success:true, data:[] };
+    var data = sheet.getDataRange().getValues();
+    var out  = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[2]).trim() !== String(username).trim()) continue;
+      var url = String(r[11]||"").trim();
+      if (!url) continue;
+      out.push({
+        rowIndex:  i+1, id:r[0],
+        name:      String(r[1]).trim(), branch:String(r[3]).trim(),
+        percent:   String(r[6]).trim(), status:String(r[7]).trim(),
+        date:      String(r[8]).trim(), examTitle:String(r[10]||"").trim(),
+        certUrl:   url, certFileId:String(r[12]||"").trim()
+      });
+    }
+    return { success:true, data:out };
+  } catch(e) { return { success:false, data:[], message:e.message }; }
+}
+
+function updateAndRegenerateCert(data) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+    if (!sheet) return { success:false, message:"ไม่พบชีท Database" };
+    var rowIndex = parseInt(data.rowIndex);
+    if (!rowIndex || rowIndex < 2) return { success:false, message:"rowIndex ไม่ถูกต้อง" };
+    sheet.getRange(rowIndex,2).setValue(data.name);
+    sheet.getRange(rowIndex,4).setValue(data.branch);
+    sheet.getRange(rowIndex,5).setValue(data.branchcode||"");
+    sheet.getRange(rowIndex,7).setValue(data.percent);
+    sheet.getRange(rowIndex,9).setValue(data.date);
+    var row = sheet.getRange(rowIndex,1,1,13).getValues()[0];
+    return _generateCert({
+      rowIndex:   rowIndex,
+      name:       data.name,
+      username:   String(row[2]).trim(),
+      branch:     data.branch,
+      branchcode: data.branchcode||String(row[4]).trim(),
+      percent:    data.percent,
+      date:       data.date,
+      examTitle:  String(row[10]||"").trim()
+    });
+  } catch(e) { return { success:false, message:e.message }; }
+}
+
+// ============================================================
+//  SETUP
+// ============================================================
+function setupSheets() {
+  var ss = getSpreadsheet();
+  var loginSheet = ss.getSheetByName(SHEET_LOGIN);
+  if (!loginSheet) {
+    loginSheet = ss.insertSheet(SHEET_LOGIN);
+    loginSheet.appendRow(["username","password","name","branch","branchcode","role","brand"]);
+    loginSheet.appendRow(["admin","1234","ผู้ดูแลระบบ","สาขากลาง","HQ001","admin",""]);
+    loginSheet.appendRow(["emp01","pass01","สมหญิง รักเรียน","สาขาเหนือ","BK002","employee","Samsung"]);
+  }
+  var qSheet = ss.getSheetByName(SHEET_QUESTION);
+  if (!qSheet) {
+    qSheet = ss.insertSheet(SHEET_QUESTION);
+    qSheet.appendRow(["title","id","question","opt1","opt2","opt3","opt4","answer","video_detail"]);
+    qSheet.appendRow(["การบริการลูกค้า",1,"ข้อใดคือหลักการบริการลูกค้าที่ดีที่สุด?","ตอบสนองรวดเร็ว","ทำตามคำสั่งเท่านั้น","รอให้ลูกค้าถามก่อน","ปฏิเสธงานยาก",1,""]);
+    qSheet.appendRow(["การบริการลูกค้า",2,"เมื่อลูกค้าร้องเรียน ควรทำอย่างไรก่อน?","ชี้แจงข้อผิดพลาด","รับฟังและขอโทษ","โอนสายทันที","บันทึกและวางสาย",2,""]);
+    qSheet.appendRow(["ความปลอดภัย",3,"อุปกรณ์ป้องกันส่วนบุคคลพื้นฐานคืออะไร?","หมวกนิรภัย","ถุงมือยาง","รองเท้าเซฟตี้","ทั้งหมดที่กล่าว",4,""]);
+  }
+  var dbSheet = ss.getSheetByName(SHEET_DATABASE);
+  if (!dbSheet) {
+    dbSheet = ss.insertSheet(SHEET_DATABASE);
+    dbSheet.appendRow(["id","name","username","branch","branchcode","score","percent","status","date","time","examTitle","certUrl","certFileId"]);
+  }
+  // ★ NEW: สร้าง Save sheet
+  var saveSheet = ss.getSheetByName(SHEET_SAVE);
+  if (!saveSheet) {
+    saveSheet = ss.insertSheet(SHEET_SAVE);
+    saveSheet.appendRow(["logId","username","name","branch","branchcode","examTitle","date","time","status","percent"]);
+  }
+  _getConfigSheet();
+  return "✅ สร้าง Sheets เรียบร้อยแล้ว (รวม Save sheet)";
+}
+
+function migrateQuestionSheet() {
+  var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
+  if (!sheet) return "ไม่พบชีท Question";
+  var hdr = sheet.getRange(1,1,1,9).getValues()[0];
+  if (String(hdr[0]).trim().toLowerCase() !== "title") {
+    sheet.insertColumnBefore(1);
+    sheet.getRange(1,1).setValue("title");
+    var lastRow = sheet.getLastRow();
+    for (var i = 2; i <= lastRow; i++) {
+      sheet.getRange(i,1).setValue("ไม่มีหัวข้อ");
+    }
+    return "✅ Migration สำเร็จ: เพิ่ม column title แล้ว";
+  }
+  return "ชีทอยู่ในรูปแบบใหม่อยู่แล้ว";
+}
+
+function migrateDatabase() {
+  var sheet = getSpreadsheet().getSheetByName(SHEET_DATABASE);
+  if (!sheet) return "ไม่พบชีท Database";
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 11) {
+    sheet.insertColumnAfter(10);
+    sheet.getRange(1,11).setValue("examTitle");
+    return "✅ Migration Database: เพิ่ม column examTitle แล้ว";
+  }
+  var hdr = sheet.getRange(1,1,1,lastCol).getValues()[0];
+  if (String(hdr[10]).trim() !== "examTitle") {
+    sheet.insertColumnAfter(10);
+    sheet.getRange(1,11).setValue("examTitle");
+    return "✅ Migration Database: insert examTitle สำเร็จ";
+  }
+  return "Database อยู่ในรูปแบบใหม่อยู่แล้ว";
+}
