@@ -723,11 +723,6 @@ a{-webkit-tap-highlight-color:transparent;}
       </div>
 
       <div class="grid-4" id="dash-stats"></div>
-      <div id="dash-access-summary-card" class="card hidden" style="margin-bottom:16px;">
-        <div style="font-size:15px;font-weight:800;color:var(--navy);margin-bottom:4px;">📈 จำนวนครั้งเข้าใช้งานแยกตามสาขา</div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">นับเหตุการณ์เข้าสู่ระบบที่บันทึกไว้ในเบราว์เซอร์นี้</div>
-        <div id="dash-access-chart"></div>
-      </div>
       <div class="grid-3">
         <div class="card"><div style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:14px;">อัตราผ่านการสอบ</div><div class="donut-wrap"><svg id="donut-svg" width="110" height="110" viewBox="0 0 110 110"></svg></div><div style="text-align:center;font-size:12px;color:var(--muted);" id="dash-pass-thresh"></div></div>
         <!-- TOP5/BOTTOM5 CARD — span 2 cols -->
@@ -1936,23 +1931,8 @@ function toggleDashboardTheme(){
 function readAccessLog(){
   try{var rows=JSON.parse(localStorage.getItem('excamAccessLog')||'[]');return Array.isArray(rows)?rows:[];}catch(e){return [];}
 }
-function renderAccessByBranch(){
-  var card=$('dash-access-summary-card'),el=$('dash-access-chart');if(!el)return;
-  var counts={};
-  readAccessLog().forEach(function(row){
-    if(row.action!=='login')return;
-    var branch=String(row.branch||'ไม่ระบุสาข').trim()||'ไม่ระบุสาข';
-    counts[branch]=(counts[branch]||0)+1;
-  });
-  var data=Object.keys(counts).map(function(branch){return {branch:branch,count:counts[branch]};}).sort(function(a,b){return b.count-a.count;});
-  if(!data.length){el.innerHTML='';if(card)card.classList.add('hidden');return;}
-  if(card)card.classList.remove('hidden');
-  var max=data[0].count;
-  el.innerHTML=data.map(function(item){var width=Math.max(3,Math.round(item.count/max*100));return '<div class="hbar-row"><div class="hbar-label" title="'+escH(item.branch)+'">'+escH(item.branch)+'</div><div class="hbar-track"><div class="hbar-fill" style="width:'+width+'%;background:linear-gradient(90deg,var(--pri),#3b82f6);"><span class="hbar-val">'+item.count+' ครั้ง</span></div></div></div>';}).join('');
-}
 
 function renderDashboard(){
-  renderAccessByBranch();
   var allDb  = S.database;
   var emp    = S.employees;
   var qs     = S.questions;

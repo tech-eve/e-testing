@@ -211,6 +211,8 @@ function _guestStaffKey(fullName, branchcode) {
 }
 
 function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
+  var loginLock = LockService.getScriptLock();
+  var lockAcquired = false;
   try {
     var fullName, requestedName, code;
     if (branchcode === undefined) {
@@ -222,8 +224,14 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
     }
     requestedName = _normalizeLoginValue(fullName);
     if (!requestedName || !code) return { success:false, message:"กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ" };
+    loginLock.waitLock(10000);
+    lockAcquired = true;
     var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
-    var data = sheet ? sheet.getDataRange().getValues() : [];
+    if (!sheet) sheet = getSpreadsheet().insertSheet(SHEET_LOGIN);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1,1,1,8).setValues([["staffKey","legacyUnused","name","branch","branchcode","role","brand","allowedTopics"]]);
+    }
+    var data = sheet.getDataRange().getValues();
     var matchedRow = null, inferredBranch = "";
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
@@ -233,16 +241,21 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
     }
     if (matchedRow) inferredBranch = String(matchedRow[3] || code).trim();
     if (!inferredBranch) inferredBranch = code;
+    if (!matchedRow) {
+      matchedRow = [_guestStaffKey(fullName, code), "", fullName, inferredBranch, code, "employee", "", "[]"];
+      sheet.appendRow(matchedRow);
+    }
     return {
       success:true,
-      username:matchedRow ? String(matchedRow[0]).trim() : _guestStaffKey(fullName, code),
+      username:String(matchedRow[0]).trim(),
       name:fullName,
       branch:inferredBranch,
       branchcode:code,
-      role:matchedRow ? (String(matchedRow[5] || "employee").trim() || "employee") : "employee",
-      brand:matchedRow ? String(matchedRow[6] || "").trim() : ""
+      role:String(matchedRow[5] || "employee").trim() || "employee",
+      brand:String(matchedRow[6] || "").trim()
     };
   } catch(e) { return { success: false, message: e.message }; }
+  finally { if (lockAcquired) loginLock.releaseLock(); }
 }
 
 // ============================================================

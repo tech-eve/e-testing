@@ -1,0 +1,81 @@
+EXCAM — VERCEL / GOOGLE APPS SCRIPT DEPLOYMENT DIAGNOSIS
+สถานะ ณ 2026-12-21 (เวลาไทย)
+
+1. การแก้ไขหน้า Dashboard
+ผู้ใช้ต้องการให้การ์ด “จำนวนครั้งเข้าใช้งานแยกตามสาขา” ซ่อนเมื่อไม่มี Login Log/ลบ Log แล้ว และแสดงอีกครั้งเมื่อมี Login Log ใหม่
+
+ตรวจพบใน Apps Script > Index.html:
+- wrapper #dash-access-summary-card เริ่มต้นด้วย class="card hidden"
+- renderAccessByBranch() อ่าน Log จาก LocalStorage key excamAccessLog และนับเฉพาะรายการ action === "login"
+- เมื่อไม่มี Login Log ฟังก์ชันจะล้างกราฟและซ่อนการ์ด; เมื่อมี Login Log จะนำ hidden ออกและแสดงสถิติ
+- โค้ดตรงกับฉบับ local ที่ตรวจไว้ จึงไม่มีการเปลี่ยน Index.html หรือ Code.gs ในโปรเจกต์ Apps Script รอบนี้
+
+2. ผลทดสอบและ Vercel Production
+- ตรวจ syntax ของ inline JavaScript ทั้ง 1 block ผ่าน
+- ทดสอบฟังก์ชัน readAccessLog() / renderAccessByBranch() ใน local: Log ว่าง = ซ่อน; มี Login = แสดง; มีเฉพาะ Logout = ซ่อนและล้างกราฟ
+- GitHub repository: https://github.com/tech-eve/e-testing
+- Branch: main
+- Commit: 386ae59 — “Hide branch access stats when log is empty”
+- Vercel Production deployment: https://e-testing-ae3mbkvpf-eve-tech1.vercel.app/
+- Vercel project overview แสดงสถานะ Ready, branch main, source commit 386ae59; Production domain: https://e-testing-weld.vercel.app/
+- Live Vercel DOM ของหน้าเริ่มต้นมี #dash-access-summary-card className "card hidden"; ยังไม่ได้ยืนยัน dashboard หลังล็อกอินบน Vercel
+
+ข้อควรทราบ: excamAccessLog อยู่ใน LocalStorage ของเบราว์เซอร์นั้น ๆ การลบแถวในฐานข้อมูลหรือการล้างข้อมูลจากอุปกรณ์/เบราว์เซอร์อื่นไม่ล้าง LocalStorage นี้ ต้องล้างในเบราว์เซอร์ที่ใช้งาน หรือออกแบบให้เก็บ Log กลางหากต้องการข้อมูลข้ามอุปกรณ์ที่สอดคล้องกัน
+
+3. โครงสร้าง Apps Script ใน workspace
+- Code.gs ใช้ doGet() ส่ง HtmlService.createHtmlOutputFromFile("Index") จึงให้บริการหน้า Index.html
+- doPost() ให้บริการ JSON RPC สำหรับ Vercel และตรวจ GAS_API_TOKEN
+- Web App URL: https://script.google.com/macros/s/AKfycbxwA6w2aZN3l-bW5bE0V2sbqjBTQArIH4RCNLXdcYZO8I9IUBJw8wpHClTCoK2zeucz/exec
+- ไม่ได้เปลี่ยน Code.gs; การ deploy นี้จึงใช้โค้ดโปรเจ็กต์ที่บันทึกอยู่โดยไม่แก้ backend เพิ่ม
+
+4. การเข้าถึงโปรเจกต์ Apps Script
+- ผู้ใช้ยืนยันว่าได้อนุมัติ Editor access แล้ว
+- เปิดโปรเจกต์ “e-Testing System” (Script ID: 1Tq-eQi9u3k9_UEpSE7fnRE3ZTZBacTx0z2Rxj3EG1klf6qjkKRtEhbWw) ด้วยบัญชีเจ้าของ ratanarojrit.p@gmail.com
+- โปรเจกต์มีไฟล์ Code.gs และ Index.html; ตรวจ source จริงตามหัวข้อ 1 แล้ว
+
+5. Apps Script deployment และการตรวจหลังเผยแพร่
+- ก่อนอัปเดต active Web App deployment เป็น version 15, description “v1.0.4 - fix pdf employee”, วันที่ 2026-12-21 13:43 น.
+- อัปเดต deployment เดิมเป็น version 16 วันที่ 2026-12-21 14:55 น.; description “ซ่อนการ์ดสถิติเมื่อไม่มี Login Log”
+- หลังแก้ปัญหาเฉลย อัปเดต deployment เดิมเป็น version 17 เมื่อ 2026-12-21; description “รองรับ ID สำรองในการบันทึกเฉลยข้อสอบ”
+- Apps Script ยืนยันข้อความ “อัปเดตการทำให้ใช้งานได้เรียบร้อยแล้ว” และ “นำโปรเจ็กต์ไปใช้เรียบร้อยแล้ว” สำหรับ version 17
+- Deployment ID คงเดิม: AKfycbxwA6w2aZN3l-bW5bE0V2sbqjBTQArIH4RCNLXdcYZO8I9IUBJw8wpHClTCoK2zeucz
+- Web App URL คงเดิม: https://script.google.com/macros/s/AKfycbxwA6w2aZN3l-bW5bE0V2sbqjBTQArIH4RCNLXdcYZO8I9IUBJw8wpHClTCoK2zeucz/exec
+- การกำหนดค่ายังคง execute as เจ้าของ ratanarojrit.p@gmail.com และผู้ที่เข้าถึงได้ “ทุกคน”
+- เปิด URL /exec หลัง deploy v16; หน้าโหลดเป็น “ระบบแบบทดสอบออนไลน์” และแสดงฟอร์มชื่อ-นามสกุล/รหัสสาขา
+- ไม่กรอกข้อมูลและไม่สร้าง Login Log ทดสอบในบัญชีจริง; เนื่องจาก Dashboard อยู่หลังล็อกอิน การตรวจซ่อน/แสดงบน live หลังล็อกอินจึงยังไม่ได้ทำโดยตรง
+
+6. สรุปการเปลี่ยนแปลง Dashboard
+Apps Script version 16 เผยแพร่บน deployment และ URL เดิมเรียบร้อยแล้ว; source ที่ตรวจพบมี logic ซ่อน/แสดงการ์ดตาม Login Log อยู่แล้ว การทดสอบ local ของฟังก์ชันผ่าน และ live URL โหลดหน้าฟอร์มได้ การตรวจ dashboard หลังล็อกอินบน live ยังไม่ได้ทดสอบเพื่อหลีกเลี่ยงการสร้างข้อมูล Log ทดลองในระบบจริง
+
+7. ปัญหา Admin แก้เฉลยข้อสอบไม่ได้ (2026-12-21)
+ผู้ใช้แจ้งว่า Admin แก้คำตอบบนหน้าเว็บไม่ได้ ระบบแจ้งว่าไม่พบข้อสอบ และคำตอบไม่ตรงกับคอลัมน์ answer
+
+- หัวคอลัมน์ชีต Question ที่ผู้ใช้ยืนยันคือ A:I = tile | id | question | opt1 | opt2 | opt3 | opt4 | answer | video_detail; โครงสร้างนี้ทำให้ answer อยู่คอลัมน์ H ตาม mapping ของ Code.gs จึงไม่พบความผิดพลาดในลำดับหัวคอลัมน์
+- Source จริงก่อนแก้ใน Apps Script ใช้ getQuestions() โดย id สำรอง r[1] || i เมื่อช่อง B ว่าง แต่ updateQuestion() เดิมค้นหาเฉพาะ ID ในช่อง B ทำให้ legacy row ที่ช่อง B ว่างอาจเปิดแก้ได้ด้วยเลขแถวแต่บันทึกไม่ได้และคืน “ไม่พบข้อสอบ” ได้
+- 2026-12-21 15:12 น. แก้เงื่อนไขใน updateQuestion() ของ Apps Script จริงให้ค้นหา ID ใน B ตามเดิม และใช้เลขแถวเป็น fallback เฉพาะเมื่อ B ว่าง; setValues เดิมยังเขียน q.answer ไปยังตำแหน่ง H และ q.id ไปยัง B
+- Local Code.gs มี fallback ที่เทียบเท่ากัน พร้อมบันทึก ID ให้คงที่และ validate answer 1–4
+- ทดสอบ local Code.gs ด้วย Node VM และ mock spreadsheet ผ่าน: syntax ผ่าน, แถว ID ว่างจับคู่ด้วย fallback, บันทึก ID ที่ B, และเขียน answer=3 ไปตำแหน่ง H; ไม่มีการแก้ข้อมูลชีตจริงจากการทดสอบ
+- ผู้ใช้ยังไม่ได้ส่งค่า B และ H ของแถวที่มีปัญหาพร้อมเฉลยที่ต้องการ จึงยังยืนยันสาเหตุของ “คำตอบไม่ตรง” ไม่ได้ นอกจากยืนยันว่า mapping ไปคอลัมน์ H ตรงกับหัวคอลัมน์
+- ผู้ใช้ยืนยันให้ deploy; version 17 เผยแพร่สำเร็จบน deployment เดิมและ URL เดิม สิทธิ์ execute as เจ้าของและเข้าถึงได้ทุกคนไม่เปลี่ยน
+
+
+8. การลบเวอร์ชัน Apps Script (2026-12-21 15:22 น.)
+- ผู้ใช้ยืนยันให้ลบเวอร์ชัน 1–16 โดยเก็บเวอร์ชัน 17 และ current version ไว้
+- Bulk delete dialog แสดงรายการที่ลบได้ 16 รายการ (v16 ถึง v1) และระบุว่ามี 1 version ที่กำลังใช้งานอยู่; v17 ไม่อยู่ในรายการ
+- ยืนยันลบแล้ว Apps Script แสดง “ลบ 16 เวอร์ชันแล้ว”; หลังปิดหน้าต่าง รายการ Bulk Delete เหลือ 0 แถว และ history แสดง current version กับ v17
+- ไม่ได้ลบหรือเปลี่ยน active Web App deployment ID และ URL; การลบ version เป็นคนละการกระทำกับการลบ deployment
+- เอกสาร Google ระบุว่าลบ versions ได้เมื่อไม่มี active deployment ใช้อยู่; deployment ที่สร้างแล้วจัดการ/เก็บถาวรแยกจาก versions
+
+แหล่งข้อมูล Google ทางการ:
+- Versions: https://developers.google.com/apps-script/guides/versions
+- Deployments: https://developers.google.com/apps-script/concepts/deployments
+
+
+9. นำการ์ดสถิติการเข้าใช้งานออกจาก Dashboard (2026-12-21 15:30 น.)
+- ผู้ใช้สั่งให้นำการ์ด “จำนวนครั้งเข้าใช้งานแยกตามสาขา” ออกจากหน้า Dashboard
+- ใน Apps Script > Index.html ลบฟังก์ชัน renderAccessByBranch() และจุดเรียกใน renderDashboard() แล้ว; readAccessLog() และการเรียกจาก printSummaryReport() สำหรับรายงาน Admin ยังคงอยู่
+- บันทึกโปรเจ็กต์แล้ว Apps Script แสดง “บันทึกไปที่ไดรฟ์แล้ว”
+- Markup ของการ์ดยังอยู่ใน source เป็น #dash-access-summary-card class="card hidden" แต่ไม่มีฟังก์ชันหรือ callsite ที่นำ hidden ออก จึงไม่แสดงจาก Dashboard; markup ยังไม่ได้ลบถาวร
+- อัปเดต active Web App deployment เดิมสำเร็จเป็น version 18 วันที่ 2026-12-21 15:30 น.; Apps Script ยืนยัน “อัปเดตการทำให้ใช้งานได้เรียบร้อยแล้ว” และ “นำโปรเจ็กต์ไปใช้เรียบร้อยแล้ว”
+- Deployment ID คงเดิม: AKfycbxwA6w2aZN3l-bW5bE0V2sbqjBTQArIH4RCNLXdcYZO8I9IUBJw8wpHClTCoK2zeucz; URL คงเดิม: https://script.google.com/macros/s/AKfycbxwA6w2aZN3l-bW5bE0V2sbqjBTQArIH4RCNLXdcYZO8I9IUBJw8wpHClTCoK2zeucz/exec
+- การตรวจยืนยันหลังเผยแพร่บนหน้า /exec และการเข้าหน้า Dashboard หลังล็อกอินยังไม่ได้ทำในรอบนี้ จึงยังไม่มีผลทดสอบหน้าจอ live โดยตรง

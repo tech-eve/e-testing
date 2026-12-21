@@ -211,6 +211,8 @@ function _guestStaffKey(fullName, branchcode) {
 }
 
 function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
+  var loginLock = LockService.getScriptLock();
+  var lockAcquired = false;
   try {
     var fullName, requestedName, code;
     if (branchcode === undefined) {
@@ -222,8 +224,14 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
     }
     requestedName = _normalizeLoginValue(fullName);
     if (!requestedName || !code) return { success:false, message:"กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ" };
+    loginLock.waitLock(10000);
+    lockAcquired = true;
     var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
-    var data = sheet ? sheet.getDataRange().getValues() : [];
+    if (!sheet) sheet = getSpreadsheet().insertSheet(SHEET_LOGIN);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1,1,1,8).setValues([["staffKey","legacyUnused","name","branch","branchcode","role","brand","allowedTopics"]]);
+    }
+    var data = sheet.getDataRange().getValues();
     var matchedRow = null, inferredBranch = "";
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
@@ -233,16 +241,21 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
     }
     if (matchedRow) inferredBranch = String(matchedRow[3] || code).trim();
     if (!inferredBranch) inferredBranch = code;
+    if (!matchedRow) {
+      matchedRow = [_guestStaffKey(fullName, code), "", fullName, inferredBranch, code, "employee", "", "[]"];
+      sheet.appendRow(matchedRow);
+    }
     return {
       success:true,
-      username:matchedRow ? String(matchedRow[0]).trim() : _guestStaffKey(fullName, code),
+      username:String(matchedRow[0]).trim(),
       name:fullName,
       branch:inferredBranch,
       branchcode:code,
-      role:matchedRow ? (String(matchedRow[5] || "employee").trim() || "employee") : "employee",
-      brand:matchedRow ? String(matchedRow[6] || "").trim() : ""
+      role:String(matchedRow[5] || "employee").trim() || "employee",
+      brand:String(matchedRow[6] || "").trim()
     };
   } catch(e) { return { success: false, message: e.message }; }
+  finally { if (lockAcquired) loginLock.releaseLock(); }
 }
 
 // ============================================================
@@ -454,16 +467,30 @@ function updateQuestion(q) {
     var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
     if (!sheet) return { success: false, message: "ไม่พบชีท Question" };
     var data = sheet.getDataRange().getValues();
+    var targetId = String(q && q.id != null ? q.id : "").trim();
+    if (!targetId) return { success: false, message: "ไม่ระบุ ID ข้อสอบ" };
+    var matchIndex = -1;
     for (var i = 1; i < data.length; i++) {
-      if (String(data[i][1]).trim() === String(q.id).trim()) {
-        sheet.getRange(i+1,1,1,9).setValues([[
-          q.title || String(data[i][0]).trim(),
-          q.id, q.question, q.opt1, q.opt2, q.opt3, q.opt4, q.answer, q.video_detail||""
-        ]]);
-        return { success: true };
+      if (String(data[i][1]).trim() === targetId) { matchIndex = i; break; }
+    }
+    // getQuestions() ใช้เลขแถว (i) เป็น ID สำรองเมื่อคอลัมน์ id ว่าง
+    // ใช้ fallback เดียวกันเพื่อให้ข้อสอบเก่าที่ไม่มี ID ยังแก้ไขได้
+    if (matchIndex < 0) {
+      for (var j = 1; j < data.length; j++) {
+        if (!String(data[j][1]).trim() && String(j) === targetId) { matchIndex = j; break; }
       }
     }
-    return { success: false, message: "ไม่พบข้อสอบ" };
+    if (matchIndex < 0) return { success: false, message: "ไม่พบข้อสอบ" };
+    var row = data[matchIndex];
+    var answer = parseInt(q.answer, 10);
+    if (answer < 1 || answer > 4 || isNaN(answer)) {
+      return { success: false, message: "ค่าเฉลยไม่ถูกต้อง (ต้องเป็นตัวเลือก 1–4)" };
+    }
+    sheet.getRange(matchIndex+1,1,1,9).setValues([[
+      q.title || String(row[0]).trim(),
+      row[1] || q.id, q.question, q.opt1, q.opt2, q.opt3, q.opt4, answer, q.video_detail||""
+    ]]);
+    return { success: true };
   } catch(e) { return { success: false, message: e.message }; }
 }
 
