@@ -648,96 +648,6 @@ a{-webkit-tap-highlight-color:transparent;}
 </head>
 <body>
 
-<!-- REGISTER -->
-<div id="register-page" class="hidden">
-  <div class="register-box">
-    <div class="login-logo" style="margin-bottom:16px;">
-      <div class="login-icon">📝</div>
-      <div class="login-title">สมัครสมาชิกใหม่</div>
-      <div class="login-subtitle">กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้</div>
-    </div>
-
-    <!-- Step bar -->
-    <div class="reg-step-bar">
-      <div class="reg-step active" id="reg-step-1">1</div>
-      <div class="reg-step-line" id="reg-line-1"></div>
-      <div class="reg-step" id="reg-step-2">2</div>
-      <div class="reg-step-line" id="reg-line-2"></div>
-      <div class="reg-step" id="reg-step-3">✓</div>
-    </div>
-
-    <div id="reg-error" class="alert alert-danger hidden"></div>
-
-    <!-- STEP 1: Account Info -->
-    <div id="reg-panel-1">
-      <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:14px;">ขั้นตอนที่ 1 — ข้อมูลบัญชี</div>
-      <div class="fg">
-        <label class="lbl">Username <span style="color:#dc2626;">*</span></label>
-        <input class="inp" id="reg-username" placeholder="ชื่อผู้ใช้ (อย่างน้อย 3 ตัวอักษร)" autocomplete="off">
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">ตัวอักษรภาษาอังกฤษ ตัวเลข ไม่มีช่องว่าง</div>
-      </div>
-      <div class="fg">
-        <label class="lbl">Password <span style="color:#dc2626;">*</span></label>
-        <input class="inp" id="reg-password" type="password" placeholder="รหัสผ่าน (อย่างน้อย 4 ตัวอักษร)" autocomplete="new-password" oninput="checkPwStrength(this.value)">
-        <div class="pw-strength" id="pw-strength-bar"></div>
-        <div class="pw-strength-label" id="pw-strength-label" style="color:var(--muted);"></div>
-      </div>
-      <div class="fg">
-        <label class="lbl">ยืนยัน Password <span style="color:#dc2626;">*</span></label>
-        <input class="inp" id="reg-password2" type="password" placeholder="กรอกรหัสผ่านอีกครั้ง" autocomplete="new-password">
-      </div>
-      <div style="display:flex;gap:10px;margin-top:6px;">
-        <button class="btn btn-ghost btn-full" onclick="showLoginPage()">← กลับ</button>
-        <button class="btn btn-primary btn-full" onclick="regNextStep1()">ถัดไป →</button>
-      </div>
-    </div>
-
-    <!-- STEP 2: Personal Info -->
-    <div id="reg-panel-2" class="hidden">
-      <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:14px;">ขั้นตอนที่ 2 — ข้อมูลส่วนตัว</div>
-      <div class="fg">
-        <label class="lbl">ชื่อ-นามสกุล <span style="color:#dc2626;">*</span></label>
-        <input class="inp" id="reg-name" placeholder="กรอกชื่อ-นามสกุล">
-      </div>
-      <div class="register-grid">
-        <div class="fg">
-          <label class="lbl">สาขา <span style="color:#dc2626;">*</span></label>
-          <input class="inp" id="reg-branch" placeholder="ชื่อสาขา">
-        </div>
-        <div class="fg">
-          <label class="lbl">รหัสสาขา <span style="color:#dc2626;">*</span></label>
-          <input class="inp" id="reg-branchcode" placeholder="เช่น BK001">
-        </div>
-      </div>
-      <div class="fg">
-        <label class="lbl">แบรนด์ที่สังกัด <span style="color:#dc2626;">*</span></label>
-        <div class="brand-selector-grid" id="reg-brand-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:6px;"></div>
-        <input type="hidden" id="reg-brand">
-        <div style="font-size:11px;color:var(--muted);">คุณจะเห็นเฉพาะหัวข้อแบบทดสอบของแบรนด์ที่เลือก</div>
-      </div>
-      <div class="alert alert-info" style="font-size:12px;margin-top:4px;">
-        🔒 บัญชีที่สร้างจะมีสิทธิ์ <strong>Employee</strong> — Admin สามารถเปลี่ยน Role และแบรนด์ได้ภายหลัง
-      </div>
-      <div style="display:flex;gap:10px;margin-top:14px;">
-        <button class="btn btn-ghost btn-full" onclick="regBack()">← ย้อนกลับ</button>
-        <button class="btn btn-primary btn-full" onclick="regNextStep2()">ยืนยันสมัคร ✓</button>
-      </div>
-    </div>
-
-    <!-- STEP 3: Success -->
-    <div id="reg-panel-3" class="hidden" style="text-align:center;padding:10px 0;">
-      <div style="font-size:58px;margin-bottom:12px;">🎉</div>
-      <div style="font-size:19px;font-weight:800;color:var(--navy);margin-bottom:6px;">ลงทะเบียนสำเร็จ!</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">บัญชีของคุณพร้อมใช้งานแล้ว</div>
-      <div id="reg-success-username" style="display:inline-block;padding:5px 18px;background:var(--pri-l);border-radius:20px;font-size:13px;font-weight:700;color:var(--pri);margin-bottom:6px;"></div><br>
-      <div id="reg-success-brand" style="display:inline-block;padding:5px 18px;background:#dcfce7;border-radius:20px;font-size:13px;font-weight:700;color:#166534;margin-bottom:16px;"></div>
-      <div class="alert alert-warn" style="font-size:12px;text-align:left;">⏳ Admin สามารถเปลี่ยน Role และแบรนด์ให้คุณได้ภายหลัง</div>
-      <button class="btn btn-primary btn-full" style="margin-top:14px;" onclick="showLoginPage()">🔐 ไปหน้าเข้าสู่ระบบ</button>
-    </div>
-
-  </div>
-</div>
-
 <!-- LOGIN -->
 <div id="login-page">
   <div class="login-box">
@@ -747,19 +657,10 @@ a{-webkit-tap-highlight-color:transparent;}
       <div class="login-subtitle">Online Examination System</div>
     </div>
     <div id="login-error" class="alert alert-danger hidden"></div>
-    <div id="guest-login-fields"><div class="fg"><label class="lbl">ชื่อ</label><input class="inp" id="inp-firstname" placeholder="กรอกชื่อ" autocomplete="given-name"></div>
-    <div class="fg"><label class="lbl">นามสกุล</label><input class="inp" id="inp-lastname" placeholder="กรอกนามสกุล" autocomplete="family-name"></div>
-    <div class="fg"><label class="lbl">สาขา</label><input class="inp" id="inp-branch" placeholder="กรอกชื่อสาขา" autocomplete="organization"></div></div>
-    <div id="password-login-fields" class="hidden"><div class="fg"><label class="lbl">ชื่อผู้ใช้</label><input class="inp" id="user-username" autocomplete="username"></div><div class="fg"><label class="lbl">รหัสผ่าน</label><input class="inp" id="user-password" type="password" autocomplete="current-password"></div></div>
-    <div id="login-mode-note" style="font-size:12px;color:var(--muted);text-align:center;margin:-4px 0 12px;">กรอกชื่อ นามสกุล และสาขาเพื่อเข้าใช้งาน</div>
-    <button class="btn btn-primary btn-full" id="btn-login">➡️ เข้าสู่ระบบ</button>
-    <div style="text-align:center;margin-top:16px;"><button id="btn-toggle-admin-login" type="button" class="btn btn-ghost btn-sm">เข้าสู่ระบบสำหรับ Admin</button></div>
-    <div id="admin-login-panel" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-      <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:10px;">สำหรับผู้ดูแลระบบ</div>
-      <div class="fg"><label class="lbl">ชื่อผู้ใช้ Admin</label><input class="inp" id="admin-username" autocomplete="username"></div>
-      <div class="fg"><label class="lbl">รหัสผ่าน</label><input class="inp" id="admin-password" type="password" autocomplete="current-password"></div>
-      <button class="btn btn-danger btn-full" id="btn-admin-login" type="button">เข้าสู่ระบบ Admin</button>
-    </div>
+    <div class="fg"><label class="lbl" for="inp-fullname">ชื่อ-นามสกุล</label><input class="inp" id="inp-fullname" placeholder="กรอกชื่อและนามสกุล" autocomplete="name" required></div>
+    <div class="fg"><label class="lbl" for="inp-branchcode">รหัสสาขา</label><input class="inp" id="inp-branchcode" placeholder="กรอกรหัสสาขา เช่น BK001" autocomplete="off" required></div>
+    <div id="login-mode-note" style="font-size:12px;color:var(--muted);text-align:center;margin:4px 0 12px;">ใช้ข้อมูลที่ผู้ดูแลเพิ่มไว้ในรายชื่อพนักงาน</div>
+    <button class="btn btn-primary btn-full" id="btn-login">เข้าสู่ระบบ</button>
   </div>
 </div>
 
@@ -813,16 +714,6 @@ a{-webkit-tap-highlight-color:transparent;}
         <div><div class="page-title">📊 Dashboard</div><div class="page-sub">ภาพรวมระบบแบบทดสอบออนไลน์</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btn-dashboard-print" class="btn btn-primary btn-sm" type="button">พิมพ์รายงาน / PDF</button><button id="btn-dashboard-theme" class="btn btn-ghost btn-sm" type="button">🌙 Dark Mode</button></div>
       </div>
-      <div id="admin-login-mode-card" class="card" style="margin-bottom:16px;">
-        <div style="font-size:15px;font-weight:800;color:var(--navy);margin-bottom:5px;">⚙️ รูปแบบการเข้าสู่ระบบผู้ใช้งาน</div>
-        <div id="admin-login-mode-current" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></div>
-        <div class="grid-2" style="margin-bottom:10px;">
-          <div class="fg"><label class="lbl" for="cfg-user-login-mode">วิธีเข้าสู่ระบบ</label><select id="cfg-user-login-mode" class="inp"><option value="name">กรอกชื่อ นามสกุล และสาขา (ไม่ใช้รหัสผ่าน)</option><option value="password">ใช้บัญชี User และ Password</option></select></div>
-          <div class="fg"><label class="lbl" for="cfg-admin-password">ยืนยันรหัสผ่าน Admin เพื่อบันทึก</label><input id="cfg-admin-password" class="inp" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน Admin"></div>
-        </div>
-        <button id="btn-save-user-login-mode" class="btn btn-primary btn-sm" type="button">บันทึกรูปแบบ Login</button>
-      </div>
-
       <!-- ★ FILTER BAR -->
       <div class="card" style="margin-bottom:16px;padding:12px 16px;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -881,7 +772,7 @@ a{-webkit-tap-highlight-color:transparent;}
           <div style="font-size:14px;font-weight:700;color:var(--navy);" id="emp-count-label">รายชื่อพนักงาน</div>
           <button class="btn btn-primary btn-sm" id="btn-add-emp">➕ เพิ่มพนักงาน</button>
         </div>
-        <div style="overflow-x:auto;"><table class="tbl"><thead><tr><th>ชื่อ-นามสกุล</th><th>Username</th><th>สาขา</th><th>รหัสสาขา</th><th>แบรนด์</th><th>Role</th><th>จัดการ</th></tr></thead><tbody id="emp-tbody"></tbody></table></div>
+        <div style="overflow-x:auto;"><table class="tbl"><thead><tr><th>ชื่อ-นามสกุล</th><th>สาขา</th><th>รหัสสาขา</th><th>แบรนด์</th><th>Role</th><th>จัดการ</th></tr></thead><tbody id="emp-tbody"></tbody></table></div>
       </div>
     </div>
 
@@ -1164,8 +1055,6 @@ a{-webkit-tap-highlight-color:transparent;}
     <div id="emp-tab-pane-info">
       <div class="grid-2">
         <div class="fg"><label class="lbl">ชื่อ-นามสกุล</label><input class="inp" id="emp-f-name"></div>
-        <div class="fg"><label class="lbl">Username</label><input class="inp" id="emp-f-user"></div>
-        <div class="fg"><label class="lbl">Password</label><input class="inp" id="emp-f-pass" type="password"></div>
         <div class="fg"><label class="lbl">สาขา</label><input class="inp" id="emp-f-branch"></div>
         <div class="fg"><label class="lbl">รหัสสาขา</label><input class="inp" id="emp-f-bcode"></div>
         <div class="fg"><label class="lbl">Role</label><select class="inp" id="emp-f-role"><option value="employee">employee</option><option value="admin">admin</option></select></div>
@@ -1354,7 +1243,6 @@ if (typeof google === 'undefined' || !google.script) {
 // ============================================================
 var BRANDS = ['Samsung','Vivo','Honor','AIS','Oppo','Realme','Xiaomi','Infinix','Techno'];
 
-var REQUIRE_USER_PASSWORD=false, LOGIN_MODE_READY=false;
 var S = {
   user:null, employees:[], questions:[], database:[],
   examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, maxViolations:3 },
@@ -1389,24 +1277,18 @@ var BRANDS = [
 document.addEventListener('DOMContentLoaded', function() {
   try{if(localStorage.getItem('excamDashboardTheme')==='dark')document.body.classList.add('dark-mode');}catch(e){}
   if($('btn-dashboard-theme'))$('btn-dashboard-theme').textContent=document.body.classList.contains('dark-mode')?'☀️ Light Mode':'🌙 Dark Mode';
-  loadUserLoginMode();
+  restoreSavedUser();
   $('btn-login').addEventListener('click', doLogin);
-  $('btn-toggle-admin-login').addEventListener('click', function(){ $('admin-login-panel').classList.toggle('hidden'); });
-  $('btn-admin-login').addEventListener('click', doAdminLogin);
-  $('admin-password').addEventListener('keydown', function(e){if(e.key==='Enter') doAdminLogin();});
   $('btn-refresh-access-log').addEventListener('click', renderAdminAccessLogs);
   $('btn-export-access-log').addEventListener('click', exportAccessLogCSV);
   $('btn-dashboard-theme').addEventListener('click', toggleDashboardTheme);
   $('btn-dashboard-print').addEventListener('click', printSummaryReport);
   $('btn-user-print-report').addEventListener('click', printSummaryReport);
-  $('btn-save-user-login-mode').addEventListener('click', saveUserLoginMode);
   $('btn-edit-profile').addEventListener('click', openProfileEditor);
   $('btn-save-profile').addEventListener('click', saveProfile);
   $('btn-cancel-profile').addEventListener('click', closeProfileEditor);
   $('btn-main-logout').addEventListener('click', doLogout);
-  ['inp-firstname','inp-lastname','inp-branch'].forEach(function(id){ $(id).addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); }); });
-  $('user-password').addEventListener('keydown', function(e){if(e.key==='Enter')doLogin();});
-  $('user-username').addEventListener('keydown', function(e){if(e.key==='Enter')doLogin();});
+  ['inp-fullname','inp-branchcode'].forEach(function(id){ $(id).addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); }); });
   $('btn-logout').addEventListener('click', doLogout);
   $('nav-list').addEventListener('click', function(e){
     var it=e.target.closest('[data-page]');
@@ -1435,8 +1317,8 @@ document.addEventListener('DOMContentLoaded', function() {
   $('btn-add-emp').addEventListener('click', function(){ openEmpModal(null); });
   $('btn-close-emp').addEventListener('click', function(){ $('modal-emp').classList.add('hidden'); });
   $('btn-save-emp').addEventListener('click', saveEmployee);
-  $('emp-tbody').addEventListener('click', function(e){
-    var b=e.target.closest('[data-action]'); if(!b) return;
+  document.addEventListener('click', function(e){
+    var b=e.target.closest('[data-action="edit-emp"],[data-action="del-emp"]'); if(!b) return;
     if(b.dataset.action==='edit-emp') openEmpModal(b.dataset.u);
     if(b.dataset.action==='del-emp')  deleteEmp(b.dataset.u);
   });
@@ -1528,75 +1410,46 @@ function examDelegate(e) {
 // ============================================================
 // LOGIN / AUTH
 // ============================================================
-function loadUserLoginMode(){
-  $('btn-login').disabled=true;
-  google.script.run.withSuccessHandler(function(res){
-    REQUIRE_USER_PASSWORD=!(res&&res.success)?true:!!res.requirePassword;
-    LOGIN_MODE_READY=true;applyLoginModeUI();restoreSavedUser();
-  }).withFailureHandler(function(){
-    REQUIRE_USER_PASSWORD=true;LOGIN_MODE_READY=true;applyLoginModeUI();restoreSavedUser();
-  }).getUserLoginMode();
-}
-function applyLoginModeUI(){
-  $('btn-login').disabled=false;
-  $('guest-login-fields').classList.toggle('hidden',REQUIRE_USER_PASSWORD);
-  $('password-login-fields').classList.toggle('hidden',!REQUIRE_USER_PASSWORD);
-  $('login-mode-note').textContent=REQUIRE_USER_PASSWORD?'เข้าสู่ระบบด้วยบัญชี User และ Password ที่ผู้ดูแลระบบกำหนด':'กรอกชื่อ นามสกุล และสาขาเพื่อเข้าใช้งาน';
-}
 function restoreSavedUser(){
   try{
     var saved=sessionStorage.getItem('excamAdminSession')||localStorage.getItem('excamCurrentUser');
     if(!saved)return;
     var restored=JSON.parse(saved);
-    if(!restored||!restored.name||!restored.branch||(restored.role==='employee'&&REQUIRE_USER_PASSWORD&&restored.authMode!=='password')){
-      localStorage.removeItem('excamCurrentUser');return;
+    if(!restored||!restored.username||!restored.name||!restored.branchcode||restored.authMode!=='name-branchcode'){
+      localStorage.removeItem('excamCurrentUser');sessionStorage.removeItem('excamAdminSession');return;
     }
     S.user=restored;$('login-page').classList.add('hidden');enterApp();
   }catch(e){try{localStorage.removeItem('excamCurrentUser');sessionStorage.removeItem('excamAdminSession');}catch(ignore){}}
 }
 function completeUserLogin(user,storageKey){
-  try{localStorage.setItem(storageKey,JSON.stringify(user));}
-  catch(e){$('login-error').textContent='ไม่สามารถบันทึกสถานะผู้ใช้ในเบราว์เซอร์ได้';$('login-error').classList.remove('hidden');return;}
+  try{
+    if(storageKey==='excamAdminSession'){sessionStorage.setItem(storageKey,JSON.stringify(user));localStorage.removeItem('excamCurrentUser');}
+    else{localStorage.setItem(storageKey,JSON.stringify(user));sessionStorage.removeItem('excamAdminSession');}
+  }catch(e){$('login-error').textContent='ไม่สามารถบันทึกสถานะผู้ใช้ในเบราว์เซอร์ได้';$('login-error').classList.remove('hidden');return;}
   logAccessEvent('login',user);S.user=user;showWelcomeScreen(user);
 }
-function doLogin() {
-  if(!LOGIN_MODE_READY){$('login-error').textContent='กำลังตรวจสอบรูปแบบการเข้าสู่ระบบ กรุณารอสักครู่';$('login-error').classList.remove('hidden');return;}
-  var errEl=$('login-error');errEl.classList.add('hidden');
-  if(REQUIRE_USER_PASSWORD){
-    var username=$('user-username').value.trim(), password=$('user-password').value;
-    if(!username||!password){errEl.textContent='กรุณากรอกชื่อผู้ใช้และรหัสผ่าน';errEl.classList.remove('hidden');return;}
-    var btn=$('btn-login');btn.disabled=true;btn.textContent='กำลังตรวจสอบ...';
-    google.script.run.withSuccessHandler(function(res){
-      btn.disabled=false;btn.textContent='➡️ เข้าสู่ระบบ';
-      if(!res||!res.success||res.role!=='employee'){errEl.textContent='ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีนี้ไม่มีสิทธิ์ User';errEl.classList.remove('hidden');return;}
-      var parts=String(res.name||'').trim().split(/\s+/);
-      res.firstname=parts.shift()||'';res.lastname=parts.join(' ')||'-';res.authMode='password';
-      completeUserLogin(res,'excamCurrentUser');
-    }).withFailureHandler(function(e){btn.disabled=false;btn.textContent='➡️ เข้าสู่ระบบ';errEl.textContent='เข้าสู่ระบบไม่สำเร็จ: '+e.message;errEl.classList.remove('hidden');}).loginUser(username,password);
-    return;
-  }
-  var first=$('inp-firstname').value.trim(), last=$('inp-lastname').value.trim(), branch=$('inp-branch').value.trim();
-  var missing=!first?$('inp-firstname'):(!last?$('inp-lastname'):(!branch?$('inp-branch'):null));
-  if(missing){ errEl.textContent='⚠️ กรุณากรอกชื่อ นามสกุล และสาขาให้ครบถ้วน'; errEl.classList.remove('hidden'); missing.focus(); return; }
-  var user={username:'guest_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),firstname:first,lastname:last,name:first+' '+last,branch:branch,branchcode:'',role:'employee',brand:''};
-  completeUserLogin(user,'excamCurrentUser');
-}
-function doAdminLogin(){
-  var username=$('admin-username').value.trim(), password=$('admin-password').value;
-  var errEl=$('login-error'), btn=$('btn-admin-login');
-  errEl.classList.add('hidden');
-  if(!username||!password){errEl.textContent='กรุณากรอกชื่อผู้ใช้และรหัสผ่าน Admin';errEl.classList.remove('hidden');return;}
+function doLogin(){
+  var errEl=$('login-error'),btn=$('btn-login');errEl.classList.add('hidden');
+  var fullname=$('inp-fullname').value.trim().replace(/\s+/g,' '),branchcode=$('inp-branchcode').value.trim();
+  var missing=!fullname?$('inp-fullname'):(!branchcode?$('inp-branchcode'):null);
+  if(missing){errEl.textContent='กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ';errEl.classList.remove('hidden');missing.focus();return;}
   btn.disabled=true;btn.textContent='กำลังตรวจสอบ...';
   google.script.run.withSuccessHandler(function(res){
-    btn.disabled=false;btn.textContent='เข้าสู่ระบบ Admin';
-    if(res&&res.success&&res.role==='admin'){
-      var parts=String(res.name||'ผู้ดูแลระบบ').trim().split(/\s+/);
-      res.firstname=parts.shift()||'ผู้ดูแลระบบ';res.lastname=parts.join(' ')||'-';
-      try{sessionStorage.setItem('excamAdminSession',JSON.stringify(res));}
-      catch(e){errEl.textContent='ไม่สามารถบันทึกสถานะผู้ใช้ได้';errEl.classList.remove('hidden');return;}
-      logAccessEvent('login',res);S.user=res;showWelcomeScreen(res);
-    }else{errEl.textContent='ข้อมูลไม่ถูกต้อง หรือบัญชีนี้ไม่มีสิทธิ์ Admin';errEl.classList.remove('hidden');}
-  }).withFailureHandler(function(e){btn.disabled=false;btn.textContent='เข้าสู่ระบบ Admin';errEl.textContent='เข้าสู่ระบบไม่สำเร็จ: '+e.message;errEl.classList.remove('hidden');}).loginUser(username,password);
+    btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
+    if(!res||!res.success){errEl.textContent=res&&res.message||'ไม่พบรายชื่อที่ตรงกับชื่อ นามสกุล และรหัสสาขา';errEl.classList.remove('hidden');return;}
+    var nameParts=fullname.split(' ');
+    res.firstname=nameParts.length>1?nameParts.slice(0,-1).join(' '):fullname;
+    res.lastname=nameParts.length>1?nameParts[nameParts.length-1]:'';
+    res.authMode='name-branchcode';
+    completeUserLogin(res,res.role==='admin'?'excamAdminSession':'excamCurrentUser');
+  }).withFailureHandler(function(e){
+    btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
+    var message=e&&e.message||String(e||'ไม่ทราบสาเหตุ');
+    errEl.textContent=message==='Method not allowed'
+      ?'Backend ที่เชื่อมอยู่ยังไม่รองรับการเข้าสู่ระบบแบบใหม่ กรุณาอัปเดตและ Deploy api/gas.js กับ Apps Script เวอร์ชันล่าสุด'
+      :'เข้าสู่ระบบไม่สำเร็จ: '+message;
+    errEl.classList.remove('hidden');
+  }).loginUserByIdentity(fullname,branchcode);
 }
 function showWelcomeScreen(user){
   $('wc-name').textContent=user.name||'-';
@@ -1734,108 +1587,8 @@ function doLogout(){
   $('app').classList.add('hidden');
   $('login-page').classList.remove('hidden');
   $('welcome-screen').classList.add('hidden');
-  $('inp-firstname').value=''; $('inp-lastname').value=''; $('inp-branch').value='';
+  $('inp-fullname').value=''; $('inp-branchcode').value='';
   $('login-error').classList.add('hidden');
-}
-
-// ============================================================
-// REGISTER PAGE
-// ============================================================
-function showRegisterPage(){
-  $('login-page').classList.add('hidden');
-  $('register-page').classList.remove('hidden');
-  // Reset form
-  ['reg-username','reg-password','reg-password2','reg-name','reg-branch','reg-branchcode'].forEach(function(id){$(id).value='';});
-  $('reg-brand').value='';
-  $('reg-error').classList.add('hidden');
-  $('pw-strength-bar').className='pw-strength';
-  $('pw-strength-label').textContent='';
-  regShowPanel(1);
-}
-function showLoginPage(){
-  $('register-page').classList.add('hidden');
-  $('login-page').classList.remove('hidden');
-  $('login-error').classList.add('hidden');
-}
-function regShowPanel(n){
-  [1,2,3].forEach(function(i){
-    $('reg-panel-'+i).classList.toggle('hidden', i!==n);
-    var stepEl=$('reg-step-'+i);
-    stepEl.classList.remove('active','done');
-    if(i < n) stepEl.classList.add('done');
-    else if(i === n) stepEl.classList.add('active');
-    if(i<3){var line=$('reg-line-'+i); line.classList.toggle('done', i<n);}
-  });
-  // สร้าง brand grid เมื่อถึง step 2
-  if(n===2) buildBrandGrid('reg-brand-grid','reg-brand', $('reg-brand').value||'', false);
-}
-function regBack(){ regShowPanel(1); }
-function checkPwStrength(val){
-  var bar=$('pw-strength-bar'), lbl=$('pw-strength-label');
-  if(!val){bar.className='pw-strength';lbl.textContent='';lbl.style.color='var(--muted)';return;}
-  var score=0;
-  if(val.length>=4) score++;
-  if(val.length>=8) score++;
-  if(/[0-9]/.test(val)&&/[a-zA-Z]/.test(val)) score++;
-  if(score<=1){bar.className='pw-strength weak';lbl.textContent='ความปลอดภัย: ต่ำ';lbl.style.color='#dc2626';}
-  else if(score===2){bar.className='pw-strength medium';lbl.textContent='ความปลอดภัย: ปานกลาง';lbl.style.color='#d97706';}
-  else{bar.className='pw-strength strong';lbl.textContent='ความปลอดภัย: ดี';lbl.style.color='#059669';}
-}
-function regNextStep1(){
-  var u=$('reg-username').value.trim();
-  var p=$('reg-password').value;
-  var p2=$('reg-password2').value;
-  if(!u||!p||!p2){showRegError('กรุณากรอกข้อมูลให้ครบทุกช่อง');return;}
-  if(u.length<3){showRegError('Username ต้องมีอย่างน้อย 3 ตัวอักษร');return;}
-  if(/\s/.test(u)){showRegError('Username ต้องไม่มีช่องว่าง');return;}
-  if(p.length<4){showRegError('Password ต้องมีอย่างน้อย 4 ตัวอักษร');return;}
-  if(p!==p2){showRegError('Password ทั้งสองช่องไม่ตรงกัน');return;}
-  $('reg-error').classList.add('hidden');
-  regShowPanel(2);
-}
-function regNextStep2(){
-  var name=$('reg-name').value.trim();
-  var branch=$('reg-branch').value.trim();
-  var bcode=$('reg-branchcode').value.trim();
-  var brand=$('reg-brand').value;
-  if(!name||!branch||!bcode){showRegError('กรุณากรอกข้อมูลให้ครบทุกช่อง');return;}
-  if(!brand){showRegError('กรุณาเลือกแบรนด์ที่รับผิดชอบ');return;}
-  $('reg-error').classList.add('hidden');
-
-  var regData={
-    username:   $('reg-username').value.trim(),
-    password:   $('reg-password').value,
-    name:       name,
-    branch:     branch,
-    branchcode: bcode,
-    brand:      brand   // ★
-  };
-
-  showGlobalLoading('กรุณารอสักครู่','กำลังสมัครสมาชิก...');
-  google.script.run
-    .withSuccessHandler(function(r){
-      hideGlobalLoading();
-      if(r&&r.success){
-        regShowPanel(3);
-        $('reg-success-username').textContent='👤 Username: '+regData.username;
-        $('reg-success-brand').textContent='📱 แบรนด์: '+regData.brand;
-      } else {
-        showRegError(r?r.message:'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง');
-        regShowPanel(1);
-      }
-    })
-    .withFailureHandler(function(e){
-      hideGlobalLoading();
-      showRegError('เกิดข้อผิดพลาด: '+e.message);
-      regShowPanel(1);
-    })
-    .registerUser(regData);
-}
-function showRegError(msg){
-  var el=$('reg-error');
-  el.textContent='⚠️ '+msg;
-  el.classList.remove('hidden');
-  el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
 function buildNav(){
@@ -2135,19 +1888,6 @@ function renderDashBars(bArr, mode){
   cont.innerHTML = html;
 }
 
-function saveUserLoginMode(){
-  if(!S.user||S.user.role!=='admin'){showToast('ไม่มีสิทธิ์','เฉพาะ Admin เท่านั้นที่เปลี่ยนโหมด Login ได้','error');return;}
-  var password=$('cfg-admin-password').value, requirePassword=$('cfg-user-login-mode').value==='password';
-  if(!password){showToast('ยืนยันตัวตน','กรอกรหัสผ่าน Admin เพื่อบันทึกการตั้งค่า','warn');$('cfg-admin-password').focus();return;}
-  var btn=$('btn-save-user-login-mode');btn.disabled=true;btn.textContent='กำลังบันทึก...';
-  google.script.run.withSuccessHandler(function(res){
-    btn.disabled=false;btn.textContent='บันทึกรูปแบบ Login';$('cfg-admin-password').value='';
-    if(!res||!res.success){showToast('บันทึกไม่สำเร็จ',res&&res.message||'กรุณาลองใหม่','error');return;}
-    REQUIRE_USER_PASSWORD=!!res.requirePassword;LOGIN_MODE_READY=true;applyLoginModeUI();
-    $('admin-login-mode-current').textContent=REQUIRE_USER_PASSWORD?'สถานะปัจจุบัน: ผู้ใช้ต้อง Login ด้วย User/Password':'สถานะปัจจุบัน: ผู้ใช้กรอกชื่อ นามสกุล และสาขาได้เลย';
-    showToast('บันทึกแล้ว','ปรับรูปแบบ Login ของผู้ใช้งานเรียบร้อย','success');
-  }).withFailureHandler(function(e){btn.disabled=false;btn.textContent='บันทึกรูปแบบ Login';showToast('บันทึกไม่สำเร็จ',e.message,'error');}).setUserLoginMode(requirePassword,S.user.username,password);
-}
 function printSummaryReport(){
   if(!S.user){showToast('ยังไม่ได้เข้าสู่ระบบ','กรุณาเข้าสู่ระบบก่อนพิมพ์รายงาน','warn');return;}
   var root=$('print-report-root'), isAdmin=S.user.role==='admin', now=new Date().toLocaleString('th-TH');
@@ -2225,12 +1965,6 @@ function renderAdminAccessLogs(){
 
 function renderDashboard(){
   renderAccessByBranch();
-  var modeCard=$('admin-login-mode-card');
-  if(S.user&&S.user.role==='admin'){
-    modeCard.classList.remove('hidden');
-    $('cfg-user-login-mode').value=REQUIRE_USER_PASSWORD?'password':'name';
-    $('admin-login-mode-current').textContent=REQUIRE_USER_PASSWORD?'สถานะปัจจุบัน: ผู้ใช้ต้อง Login ด้วย User/Password':'สถานะปัจจุบัน: ผู้ใช้กรอกชื่อ นามสกุล และสาขาได้เลย';
-  }else if(modeCard)modeCard.classList.add('hidden');
   var logPanel=$('admin-access-log-panel');
   if(S.user&&S.user.role==='admin') renderAdminAccessLogs();
   else if(logPanel) logPanel.classList.add('hidden');
@@ -2361,9 +2095,10 @@ function renderEmployees(){
       '<div id="emp-card-list" class="mobile-only" style="display:block!important;">'+(
       S.employees.length?S.employees.map(function(e){
         var brandHtml=e.brand?'<span class="brand-badge brand-'+(e.brand||'none')+'" style="font-size:11px;">'+e.brand+'</span>':'';
+        var topicsHtml=(e.allowedTopics&&e.allowedTopics.length>0)?'<span style="font-size:11px;background:#dbeafe;color:#1d4ed8;border-radius:8px;padding:2px 8px;margin-left:4px;">📋 '+e.allowedTopics.length+' หัวข้อ</span>':'';
         return '<div class="emp-m-card">'
           +'<div class="emp-m-name">'+e.name+' <span class="badge '+(e.role==='admin'?'badge-admin':'badge-emp')+'" style="font-size:10px;">'+e.role+'</span></div>'
-          +'<div class="emp-m-meta">👤 '+e.username+' | 🏪 '+e.branch+' | '+e.branchcode+'</div>'
+          +'<div class="emp-m-meta">🏪 '+e.branch+' | รหัสสาขา '+e.branchcode+'</div>'
           +(brandHtml||topicsHtml?'<div style="margin-top:4px;">'+brandHtml+topicsHtml+'</div>':'')
           +'<div class="emp-m-actions">'
             +'<button class="btn btn-ghost btn-sm" data-action="edit-emp" data-u="'+e.username+'">✏️ แก้ไข</button>'
@@ -2384,7 +2119,6 @@ function renderEmployees(){
       : '';
     return '<tr>'
       +'<td style="font-weight:600">'+e.name+'</td>'
-      +'<td>'+e.username+'</td>'
       +'<td>'+e.branch+'</td>'
       +'<td>'+e.branchcode+'</td>'
       +'<td>'+brandHtml+topicsHtml+'</td>'
@@ -2392,7 +2126,7 @@ function renderEmployees(){
       +'<td><button class="btn btn-ghost btn-sm" style="margin-right:6px" data-action="edit-emp" data-u="'+e.username+'">✏️</button>'
         +'<button class="btn btn-danger btn-sm" data-action="del-emp" data-u="'+e.username+'">🗑️</button></td>'
       +'</tr>';
-  }).join(''):'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">ไม่มีข้อมูล</td></tr>';
+  }).join(''):'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">ไม่มีข้อมูล</td></tr>';
 }
 // ★ สร้าง Brand Selector Grid (ใช้ได้ทั้ง modal และ register page)
 function buildBrandGrid(gridId, hiddenId, selectedBrand, includeAll) {
@@ -2598,14 +2332,13 @@ function openEmpModal(username){
   if(username){
     var e=S.employees.find(function(x){return x.username===username;});
     $('modal-emp-title').textContent='✏️ แก้ไขพนักงาน';
-    $('emp-f-name').value=e.name; $('emp-f-user').value=e.username;
-    $('emp-f-pass').value=e.password; $('emp-f-branch').value=e.branch;
+    $('emp-f-name').value=e.name; $('emp-f-branch').value=e.branch;
     $('emp-f-bcode').value=e.branchcode; $('emp-f-role').value=e.role||'employee';
     selBrand=e.brand||'';
     selTopics=e.allowedTopics||[];
   } else {
     $('modal-emp-title').textContent='➕ เพิ่มพนักงาน';
-    ['emp-f-name','emp-f-user','emp-f-pass','emp-f-branch','emp-f-bcode'].forEach(function(id){$(id).value='';});
+    ['emp-f-name','emp-f-branch','emp-f-bcode'].forEach(function(id){$(id).value='';});
     $('emp-f-role').value='employee';
   }
   // สร้าง brand grid — ไม่มี "ทุกแบรนด์" เพราะแยก fallback ออก
@@ -2620,13 +2353,12 @@ function openEmpModal(username){
 
 function saveEmployee(){
   var emp={
-    name:$('emp-f-name').value.trim(), username:$('emp-f-user').value.trim(),
-    password:$('emp-f-pass').value.trim(), branch:$('emp-f-branch').value.trim(),
+    name:$('emp-f-name').value.trim(), branch:$('emp-f-branch').value.trim(),
     branchcode:$('emp-f-bcode').value.trim(), role:$('emp-f-role').value,
     brand:$('emp-f-brand').value,
     allowedTopics: getEmpSelectedTopics()
   };
-  if(!emp.name||!emp.username||!emp.password){alert('กรุณากรอกข้อมูลให้ครบ');return;}
+  if(!emp.name||!emp.branch||!emp.branchcode){alert('กรุณากรอกชื่อ-นามสกุล สาขา และรหัสสาขาให้ครบ');return;}
   $('modal-emp').classList.add('hidden');
   var isEdit = !!S.editingEmp;
   if(S.editingEmp) emp.originalUsername = S.editingEmp;
@@ -2638,8 +2370,9 @@ function saveEmployee(){
       // อัปเดต local state ทันที ไม่ต้อง call server ซ้ำ
       if(isEdit){
         var idx = S.employees.findIndex(function(e){ return e.username === S.editingEmp; });
-        if(idx > -1) S.employees[idx] = Object.assign(S.employees[idx], emp, {username: emp.username, allowedTopics: emp.allowedTopics||[]});
+        if(idx > -1) S.employees[idx] = Object.assign(S.employees[idx], emp, {username: S.editingEmp, allowedTopics: emp.allowedTopics||[]});
       } else {
+        emp.username=r.username;
         S.employees.push(emp);
       }
       renderEmployees();

@@ -106,8 +106,7 @@ function getInitialData(username, role) {
       certFolderId: String(cfg["certFolderId"] || DEFAULT_FOLDER_ID).trim(),
       examLimits:    limits,
       examScores:    scores,
-      maxViolations: parseInt(cfg["maxViolations"]) || 3,
-      requireUserPassword: cfg["requireUserPassword"] === true || String(cfg["requireUserPassword"]).toLowerCase() === "true"
+      maxViolations: parseInt(cfg["maxViolations"]) || 3
     };
 
     // 2. Questions (filter by brand for employee)
@@ -171,11 +170,11 @@ function doPost(e) {
     var expected = PropertiesService.getScriptProperties().getProperty("GAS_API_TOKEN");
     if (!expected || payload.token !== expected) return _jsonResponse({ success: false, message: "Unauthorized" });
     var handlers = {
-      getInitialData:getInitialData, loginUser:loginUser, registerUser:registerUser,
+      getInitialData:getInitialData, loginUserByIdentity:loginUserByIdentity,
       getEmployees:getEmployees, addEmployee:addEmployee, updateEmployee:updateEmployee, deleteEmployee:deleteEmployee,
       getQuestions:getQuestions, getQuestionsByTopic:getQuestionsByTopic, getQuestionsForUser:getQuestionsForUser,
       getPassedExams:getPassedExams, addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
-      getUserLoginMode:getUserLoginMode, setUserLoginMode:setUserLoginMode, getExamConfig:getExamConfig,
+      getExamConfig:getExamConfig,
       saveExamLimits:saveExamLimits, saveExamScores:saveExamScores, saveExamConfig:saveExamConfig, saveCertConfig:saveCertConfig,
       getDatabase:getDatabase, saveExamResult:saveExamResult, saveAnswerLog:saveAnswerLog,
       getAnswerLogByUser:getAnswerLogByUser, getAnswerLogByExamAndUser:getAnswerLogByExamAndUser,
@@ -200,24 +199,37 @@ function _jsonResponse(value) {
 // ============================================================
 //  AUTH
 // ============================================================
-function loginUser(username, password) {
+function _normalizeLoginValue(value) {
+  return String(value == null ? "" : value).trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
   try {
+    var requestedName, code;
+    if (branchcode === undefined) {
+      requestedName = _normalizeLoginValue(nameOrFirst);
+      code = String(lastNameOrBranchcode || "").trim();
+    } else {
+      requestedName = _normalizeLoginValue(String(nameOrFirst || "") + " " + String(lastNameOrBranchcode || ""));
+      code = String(branchcode || "").trim();
+    }
+    if (!requestedName || !code) return { success:false, message:"กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ" };
     var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
-    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
-    var data = sheet.getDataRange().getValues();
+    if (!sheet) return { success:false, message:"ยังไม่มีรายชื่อพนักงานในระบบ" };
+    var data = sheet.getDataRange().getValues(), matches = [];
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
-      if (String(r[0]).trim() === String(username).trim() &&
-          String(r[1]).trim() === String(password).trim()) {
-        return {
-          success: true, username: String(r[0]).trim(),
-          name: String(r[2]).trim(), branch: String(r[3]).trim(),
-          branchcode: String(r[4]).trim(), role: String(r[5]).trim() || "employee",
-          brand: String(r[6] || "").trim()   // ★ col 7
-        };
-      }
+      if (!String(r[0] || "").trim()) continue;
+      if (_normalizeLoginValue(r[2]) === requestedName && _normalizeLoginValue(r[4]) === _normalizeLoginValue(code)) matches.push(r);
     }
-    return { success: false, message: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
+    if (matches.length > 1) return { success:false, message:"พบรายชื่อซ้ำ กรุณาแจ้งผู้ดูแลระบบให้แก้ข้อมูลก่อนเข้าสู่ระบบ" };
+    if (!matches.length) return { success:false, message:"ไม่พบรายชื่อที่ตรงกับชื่อ-นามสกุล และรหัสสาขา กรุณาตรวจข้อมูลหรือติดต่อผู้ดูแลระบบ" };
+    var row = matches[0];
+    return {
+      success:true, username:String(row[0]).trim(), name:String(row[2]).trim(),
+      branch:String(row[3]).trim(), branchcode:String(row[4]).trim(),
+      role:String(row[5] || "employee").trim() || "employee", brand:String(row[6] || "").trim()
+    };
   } catch(e) { return { success: false, message: e.message }; }
 }
 
@@ -233,7 +245,7 @@ function getEmployees() {
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
       if (!String(r[0]).trim()) continue;
-      out.push({ rowIndex: i+1, username: String(r[0]).trim(), password: String(r[1]).trim(),
+      out.push({ rowIndex: i+1, username: String(r[0]).trim(),
         name: String(r[2]).trim(), branch: String(r[3]).trim(),
         branchcode: String(r[4]).trim(), role: String(r[5]).trim() || "employee",
         brand: String(r[6] || "").trim(),  // ★ col 7
@@ -249,50 +261,11 @@ function addEmployee(emp) {
     var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
     if (!sheet) return { success: false, message: "ไม่พบชีท login" };
     var allowedJson = JSON.stringify(emp.allowedTopics || []);
-    sheet.appendRow([emp.username, emp.password, emp.name, emp.branch, emp.branchcode,
-                     emp.role||"employee", emp.brand||"", allowedJson]);   // col8 = allowedTopics
-    return { success: true };
+    var staffKey = "emp_" + Utilities.getUuid().replace(/-/g, "").substring(0, 16);
+    sheet.appendRow([staffKey, "", emp.name, emp.branch, emp.branchcode,
+                     emp.role||"employee", emp.brand||"", allowedJson]);
+    return { success:true, username:staffKey };
   } catch(e) { return { success: false, message: e.message }; }
-}
-
-// ============================================================
-//  SELF REGISTRATION (role จะเป็น employee เสมอ)
-// ============================================================
-function registerUser(data) {
-  try {
-    var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
-    if (!sheet) return { success: false, message: "ไม่พบชีท login" };
-
-    var username  = String(data.username  || "").trim();
-    var password  = String(data.password  || "").trim();
-    var name      = String(data.name      || "").trim();
-    var branch    = String(data.branch    || "").trim();
-    var branchcode= String(data.branchcode|| "").trim();
-    var brand     = String(data.brand     || "").trim();  // ★
-
-    if (!username || !password || !name || !branch || !branchcode) {
-      return { success: false, message: "กรุณากรอกข้อมูลให้ครบทุกช่อง" };
-    }
-    if (!brand) {
-      return { success: false, message: "กรุณาเลือกแบรนด์ที่สังกัด" };
-    }
-    if (username.length < 3)  return { success: false, message: "Username ต้องมีอย่างน้อย 3 ตัวอักษร" };
-    if (password.length < 4)  return { success: false, message: "Password ต้องมีอย่างน้อย 4 ตัวอักษร" };
-
-    // ตรวจสอบ username ซ้ำ
-    var rows = sheet.getDataRange().getValues();
-    for (var i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]).trim().toLowerCase() === username.toLowerCase()) {
-        return { success: false, message: "Username นี้ถูกใช้ไปแล้ว กรุณาเลือก Username ใหม่" };
-      }
-    }
-
-    // เพิ่มข้อมูล — role = employee เสมอ, col7 = brand
-    sheet.appendRow([username, password, name, branch, branchcode, "employee", brand]);
-    return { success: true, message: "ลงทะเบียนสำเร็จ! กรุณาเข้าสู่ระบบ" };
-  } catch(e) {
-    return { success: false, message: e.message };
-  }
 }
 
 function updateEmployee(emp) {
@@ -304,7 +277,7 @@ function updateEmployee(emp) {
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0]).trim() === String(emp.originalUsername).trim()) {
         sheet.getRange(i+1,1,1,8).setValues([[
-          emp.username, emp.password, emp.name, emp.branch, emp.branchcode,
+          emp.originalUsername, "", emp.name, emp.branch, emp.branchcode,
           emp.role||"employee", emp.brand||"", allowedJson   // col8 = allowedTopics
         ]]);
         return { success: true };
@@ -507,8 +480,7 @@ function _getConfigSheet() {
       ["examOpen",     true],
       ["certEnabled",  false],
       ["certSlideId",  DEFAULT_SLIDE_ID],
-      ["certFolderId", DEFAULT_FOLDER_ID],
-      ["requireUserPassword", false]
+      ["certFolderId", DEFAULT_FOLDER_ID]
     ]);
   }
   return sheet;
@@ -528,23 +500,6 @@ function _upsertConfig(key, val) {
     if (String(data[i][0]) === key) { sheet.getRange(i+1,2).setValue(val); return; }
   }
   sheet.appendRow([key, val]);
-}
-
-function getUserLoginMode() {
-  try {
-    var cfg = _readConfig();
-    return { success: true, requirePassword: cfg["requireUserPassword"] === true || String(cfg["requireUserPassword"]).toLowerCase() === "true" };
-  } catch(e) { return { success: false, requirePassword: true, message: e.message }; }
-}
-
-function setUserLoginMode(requirePassword, adminUsername, adminPassword) {
-  try {
-    var auth = loginUser(adminUsername, adminPassword);
-    if (!auth || !auth.success || auth.role !== "admin") return { success: false, message: "ต้องยืนยันบัญชีผู้ดูแลระบบก่อนเปลี่ยนโหมด Login" };
-    var enabled = requirePassword === true || String(requirePassword).toLowerCase() === "true";
-    _upsertConfig("requireUserPassword", enabled);
-    return { success: true, requirePassword: enabled };
-  } catch(e) { return { success: false, message: e.message }; }
 }
 
 function getExamConfig() {
@@ -1357,9 +1312,7 @@ function setupSheets() {
   var loginSheet = ss.getSheetByName(SHEET_LOGIN);
   if (!loginSheet) {
     loginSheet = ss.insertSheet(SHEET_LOGIN);
-    loginSheet.appendRow(["username","password","name","branch","branchcode","role","brand"]);
-    loginSheet.appendRow(["admin","1234","ผู้ดูแลระบบ","สาขากลาง","HQ001","admin",""]);
-    loginSheet.appendRow(["emp01","pass01","สมหญิง รักเรียน","สาขาเหนือ","BK002","employee","Samsung"]);
+    loginSheet.appendRow(["staffKey","legacyUnused","name","branch","branchcode","role","brand","allowedTopics"]);
   }
   var qSheet = ss.getSheetByName(SHEET_QUESTION);
   if (!qSheet) {
@@ -1382,6 +1335,16 @@ function setupSheets() {
   }
   _getConfigSheet();
   return "✅ สร้าง Sheets เรียบร้อยแล้ว (รวม Save sheet)";
+}
+
+// Run once after deploying this backend version to clear legacy password cells.
+function migrateToNameBranchLogin() {
+  var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
+  if (!sheet) throw new Error("ไม่พบชีท login");
+  sheet.getRange(1,1,1,8).setValues([["staffKey","legacyUnused","name","branch","branchcode","role","brand","allowedTopics"]]);
+  var lastRow = sheet.getLastRow();
+  if (lastRow > 1) sheet.getRange(2,2,lastRow-1,1).clearContent();
+  return "ล้างช่องรหัสผ่านเดิมแล้ว; staffKey คอลัมน์ A และประวัติสอบเดิมยังคงเดิม";
 }
 
 function migrateQuestionSheet() {

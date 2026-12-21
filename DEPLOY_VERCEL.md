@@ -5,24 +5,37 @@
 ## ไฟล์ที่ใช้ Deploy
 
 - `Index.html` — หน้าเว็บเดิมที่ปรับให้เรียก `/api/gas`
+
 - `api/gas.js` — Vercel Serverless Function ที่ส่ง RPC ต่อไปยัง Apps Script
+
 - `vercel.json` — rewrite `/` ไปที่ `Index.html`
+
 - `Code.gs.txt` — backend สำหรับวางใน Apps Script
 
 ## 1. อัปเดต Google Apps Script
 
 1. เปิดโปรเจกต์ Apps Script ที่ผูกกับ Google Sheets เดิม
-2. นำโค้ดทั้งหมดจาก `Code.gs.txt` ไปแทน/รวมในไฟล์ `Code.gs` ของโปรเจกต์ โดยรักษาค่าตั้งค่า Spreadsheet ID เดิมไว้
-3. ไปที่ **Project Settings → Script Properties** แล้วเพิ่ม property:
-   - `GAS_API_TOKEN` = secret แบบสุ่มที่ยาวและคาดเดายาก
-4. ไปที่ **Deploy → New deployment → Web app**
-   - Execute as: บัญชีเจ้าของโปรเจกต์
-   - Who has access: Anyone (การเรียก backend จะถูกตรวจ secret ใน `doPost`)
-5. Deploy แล้วคัดลอก URL ที่ลงท้ายด้วย `/exec`
+
+1. นำโค้ดทั้งหมดจาก `Code.gs.txt` ไปแทน/รวมในไฟล์ `Code.gs` ของโปรเจกต์ โดยรักษาค่าตั้งค่า Spreadsheet ID เดิมไว้
+
+1. ไปที่ **Project Settings → Script Properties** แล้วเพิ่ม property:
+  - `GAS_API_TOKEN` = secret แบบสุ่มที่ยาวและคาดเดายาก
+
+1. ไปที่ **Deploy → New deployment → Web app**
+  - Execute as: บัญชีเจ้าของโปรเจกต์
+  - Who has access: Anyone (การเรียก backend จะถูกตรวจ secret ใน `doPost`)
+
+1. Deploy แล้วคัดลอก URL ที่ลงท้ายด้วย `/exec`
+
+1. สำรองชีต `login` ก่อนย้ายข้อมูล จากนั้นเปิด Apps Script Editor เลือก `migrateToNameBranchLogin` แล้วกด Run หนึ่งครั้งและอนุญาตสิทธิ์เมื่อระบบร้องขอ ฟังก์ชันนี้ตั้งหัวคอลัมน์ใหม่และล้างเฉพาะคอลัมน์ B ที่เก็บรหัสผ่านเก่า โดยไม่ย้ายหรือลบ `staffKey` ในคอลัมน์ A ซึ่งประวัติสอบ/ใบประกาศเดิมใช้เป็นรหัสอ้างอิงภายใน ห้ามลบหรือสร้าง `staffKey` ใหม่ให้รายการเดิม
+
+1. ตรวจ/เติมรายชื่อจริงในชีต `login`: ชื่อเต็มคอลัมน์ C, สาขา D, รหัสสาขา E, Role F (`admin` หรือ `employee`), แบรนด์ G และหัวข้อที่อนุญาต H ตรวจไม่ให้มีแถวซ้ำของชื่อเต็มและรหัสสาขาเดียวกัน หากเพิ่มพนักงานผ่านหน้าจอ ระบบจะสร้าง staffKey ภายในให้อัตโนมัติ
+
+1. หลังเผยแพร่ Apps Script backend ใหม่และตั้งรายชื่อแล้ว ให้ตั้ง Environment Variables และ redeploy Vercel ตามขั้นตอนด้านล่าง
 
 ตัวอย่างสร้าง secret แบบสุ่มด้วย PowerShell:
 
-```powershell
+```
 $bytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 [BitConverter]::ToString($bytes).Replace('-', '')
@@ -33,11 +46,14 @@ $bytes = New-Object byte[] 32
 ## 2. ตั้งค่า Vercel
 
 1. Import repository/โฟลเดอร์นี้เป็น Vercel Project (Framework Preset: Other)
-2. ตั้งค่า Environment Variables ใน **Project Settings → Environment Variables**:
-   - `GAS_WEB_APP_URL` = URL Web App ของ Apps Script ที่ลงท้าย `/exec`
-   - `GAS_API_TOKEN` = secret เดียวกับ Script Property
-3. เลือก Environment ที่ต้องใช้ (Production และ Preview ตามต้องการ) แล้ว Redeploy
-4. ตรวจหน้าเว็บที่ `/` และ API ด้วยการใช้งาน Login/โหลดข้อมูลจากระบบ
+
+1. ตั้งค่า Environment Variables ใน **Project Settings → Environment Variables**:
+  - `GAS_WEB_APP_URL` = URL Web App ของ Apps Script ที่ลงท้าย `/exec`
+  - `GAS_API_TOKEN` = secret เดียวกับ Script Property
+
+1. เลือก Environment ที่ต้องใช้ (Production และ Preview ตามต้องการ) แล้ว Redeploy
+
+1. ตรวจหน้าเว็บที่ `/` และ API ด้วยการใช้งาน Login/โหลดข้อมูลจากระบบ
 
 สามารถใช้ `.env.example` เป็นรายการอ้างอิงได้ แต่ต้องแทนค่าตัวอย่างใน Dashboard ของ Vercel และห้าม commit ไฟล์ `.env` ที่มี secret จริง
 
@@ -47,14 +63,14 @@ $bytes = New-Object byte[] 32
 
 Vercel CLI รุ่นที่ติดตั้งผ่าน npm ต้องใช้ Node.js 22 ขึ้นไปตามเอกสารปัจจุบัน เปิด PowerShell แล้วตรวจเวอร์ชัน:
 
-```powershell
+```
 node --version
 npm --version
 ```
 
 ถ้า Node.js ต่ำกว่า 22 ให้อัปเดต Node.js ก่อน แล้วติดตั้ง CLI และเข้าสู่ระบบ:
 
-```powershell
+```
 npm install -g vercel
 vercel --version
 vercel login
@@ -62,13 +78,13 @@ vercel login
 
 ทำตามหน้าเบราว์เซอร์เพื่ออนุญาตบัญชี Vercel จากนั้นเข้าโฟลเดอร์โปรเจกต์:
 
-```powershell
+```
 cd "C:\Users\ASUS\OneDrive\Desktop\Excam"
 ```
 
 ### 3.2 เชื่อมโฟลเดอร์กับ Vercel Project
 
-```powershell
+```
 vercel link
 ```
 
@@ -78,7 +94,7 @@ vercel link
 
 เพิ่ม URL Apps Script เป็น Config Variable และกำหนดให้ใช้ในทุก environment ที่จะ Deploy:
 
-```powershell
+```
 vercel env add GAS_WEB_APP_URL --environment production,preview,development --type config
 ```
 
@@ -86,7 +102,7 @@ vercel env add GAS_WEB_APP_URL --environment production,preview,development --ty
 
 เพิ่ม token เป็น Secret Variable:
 
-```powershell
+```
 vercel env add GAS_API_TOKEN --environment production,preview,development --type secret
 ```
 
@@ -96,7 +112,7 @@ vercel env add GAS_API_TOKEN --environment production,preview,development --type
 
 ตรวจชื่อและ environment ที่ตั้งค่าไว้:
 
-```powershell
+```
 vercel env list
 ```
 
@@ -104,7 +120,7 @@ Secret values อาจไม่ถูกแสดงกลับหลังบ
 
 ### 3.4 ทดสอบในเครื่อง
 
-```powershell
+```
 vercel dev
 ```
 
@@ -112,7 +128,7 @@ vercel dev
 
 ถ้าต้องการสร้างหรืออัปเดต `.env.local` สำหรับเครื่องมืออื่น:
 
-```powershell
+```
 vercel env pull .env.local
 ```
 
@@ -122,7 +138,7 @@ vercel env pull .env.local
 
 สร้าง Preview Deployment:
 
-```powershell
+```
 vercel deploy
 ```
 
@@ -130,13 +146,13 @@ vercel deploy
 
 เมื่อทดสอบผ่านแล้วจึง Deploy Production:
 
-```powershell
+```
 vercel deploy --prod
 ```
 
 ดูรายการ Environment Variables และ logs ได้ด้วย:
 
-```powershell
+```
 vercel env list
 vercel logs --environment production --query 'level:error' --since 5m
 ```
@@ -147,12 +163,12 @@ vercel logs --environment production --query 'level:error' --since 5m
 
 แทน `https://YOUR-PROJECT.vercel.app` ด้วย URL Preview/Production ของคุณ:
 
-```powershell
-$body = @{ method = 'getUserLoginMode'; args = @() } | ConvertTo-Json -Compress
+```
+ $body = @{ method = 'loginUserByIdentity'; args = @('ชื่อทดสอบ', 'นามสกุลทดสอบ', 'รหัสสาขาทดสอบ') } | ConvertTo-Json -Compress
 Invoke-RestMethod -Method Post -Uri 'https://YOUR-PROJECT.vercel.app/api/gas' -ContentType 'application/json' -Body $body
 ```
 
-หากเห็น JSON ที่มี `success` และ `requirePassword` แสดงว่า Vercel Function ติดต่อ Apps Script ได้ หากได้ `500` ให้ตรวจ Vercel Environment Variables; หากได้ `502` ให้ตรวจ URL `/exec`, Apps Script Web App deployment และ Script Property token ให้ตรงกัน
+หากได้ JSON ที่มีข้อความว่าไม่พบรายชื่อทดสอบ (หรือข้อมูล `success` เมื่อใส่ตัวตนที่มีอยู่จริง) แสดงว่า Vercel Function ติดต่อ Apps Script ได้ หากได้ `500` ให้ตรวจ Vercel Environment Variables; หากได้ `502` ให้ตรวจ URL `/exec`, Apps Script Web App deployment และ Script Property token ให้ตรงกัน
 
 ## 4. อัปเดตภายหลัง
 
@@ -161,15 +177,25 @@ Invoke-RestMethod -Method Post -Uri 'https://YOUR-PROJECT.vercel.app/api/gas' -C
 ## หมายเหตุสำคัญ
 
 - `Index.html` ยังใช้รูปแบบ callback ของ `google.script.run` แต่มี compatibility layer ที่ส่งคำขอไปยัง Vercel `/api/gas`; token อยู่เฉพาะฝั่ง server
+
 - Apps Script `doPost` ตรวจ `GAS_API_TOKEN` และอนุญาตเฉพาะรายชื่อ RPC ที่กำหนดไว้
+
 - ผู้ใช้ทั่วไปและ Admin ยังอ่าน/เขียน Google Sheets เดิมตามโค้ด backend
+
+- การเข้าสู่ระบบใหม่ใช้ชื่อ นามสกุล และรหัสสาขาเพื่อค้นหาแถวพนักงาน ไม่มี Username/Password สำหรับกรอก แต่ทั้งสามค่าเป็นข้อมูลระบุตัวตน ไม่ใช่ความลับหรือหลักฐานยืนยันตัวบุคคลที่แข็งแรง ผู้ที่ทราบข้อมูลของ Admin อาจปลอมตัวเป็น Admin ได้ ควรจำกัดการเผยแพร่ข้อมูลและพิจารณาใช้ระบบยืนยันตัวตนจริงหากต้องการความปลอดภัยสูง
+
 - Log การเข้าใช้ที่เพิ่มไว้ก่อนหน้านี้ยังเก็บใน LocalStorage ของแต่ละเบราว์เซอร์ ไม่ได้รวมเป็น Log กลาง
+
 - PDF report ใช้หน้าต่าง Print ของเบราว์เซอร์และเลือก Save as PDF
-- ก่อนเปิดใช้งานจริง ให้ตรวจสิทธิ์/การเข้าถึงของ Apps Script, ชีตข้อมูล, และบัญชี User/Admin ที่มีอยู่
+
+- ก่อนเปิดใช้งานจริง ให้ตรวจสิทธิ์/การเข้าถึงของ Apps Script และชีต ตรวจ Role ของรายชื่อ และสำรองข้อมูลก่อนรัน migration
 
 ## เอกสารทางการที่ใช้อ้างอิง
 
 - [Vercel CLI overview](https://vercel.com/docs/cli) — ติดตั้ง CLI และข้อกำหนด Node.js บน Windows
+
 - [Deploying a project from the CLI](https://vercel.com/docs/projects/deploy-from-cli) — `vercel link`, preview, ตรวจ deployment และ production
+
 - [vercel env](https://vercel.com/docs/cli/env) — เพิ่ม/ดู/ดึง Environment Variables และตัวเลือก environment
+
 - [Environment variables](https://vercel.com/docs/environment-variables) — การ scope variables และการ redeploy หลังเปลี่ยนค่า
