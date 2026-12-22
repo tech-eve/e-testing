@@ -386,6 +386,8 @@ a{-webkit-tap-highlight-color:transparent;}
 .exam-media-heading{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;}.exam-media-icon{width:34px;height:34px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px;}
 .exam-media-title{display:block;font-size:13px;font-weight:800;color:var(--navy);}.exam-media-subtitle{display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.45;}
 .exam-image-display{display:flex;align-items:center;justify-content:center;width:100%;min-height:240px;max-height:min(78vh,960px);padding:8px;border-radius:12px;overflow:hidden;background:#0b0f0d;}
+.exam-image-loading{display:flex;align-items:center;justify-content:center;gap:9px;min-height:120px;padding:18px;color:#d1fae5;font-size:13px;font-weight:700;text-align:center;}
+.exam-image-loading::before{content:'';width:18px;height:18px;border:3px solid rgba(209,250,229,.35);border-top-color:#6ee7b7;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0;}
 .exam-question-image{display:block;width:100%;height:auto;max-height:min(76vh,920px);margin:0 auto;object-fit:contain;background:#0b0f0d;user-select:none;-webkit-user-drag:none;pointer-events:none;}
 .exam-image-fallback{padding:18px;text-align:center;border:1px dashed var(--border);border-radius:12px;color:var(--muted);background:var(--bg);font-size:12px;}
 .exam-video-stage{position:relative;width:100%;aspect-ratio:16/9;min-height:180px;overflow:hidden;border-radius:12px;background:#090b0a;isolation:isolate;}
@@ -394,7 +396,7 @@ a{-webkit-tap-highlight-color:transparent;}
 .exam-video-progress-track{height:8px;overflow:hidden;border-radius:6px;background:var(--bg);}.exam-video-progress-bar{height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#059669,#34d399);transition:width .5s;}
 .exam-media-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:11px;}.exam-media-external{display:inline-flex;align-items:center;gap:5px;color:var(--pri);font-weight:800;text-decoration:none;}
 body.dark-mode .exam-media-panel{background:linear-gradient(145deg,#10251a,var(--card) 55%);}body.dark-mode .exam-image-fallback{background:#101312;}
-@media(max-width:640px){.exam-media-panel{padding:10px;border-radius:14px;}.exam-image-display{min-height:180px;max-height:70vh;padding:4px;}.exam-question-image{max-height:68vh;}.exam-video-stage{min-height:150px;}.exam-media-caption{align-items:flex-start;}}
+@media(max-width:640px){.exam-media-panel{padding:10px;border-radius:14px;}.exam-image-display{min-height:180px;max-height:70vh;padding:4px;}.exam-image-loading{min-height:100px;font-size:12px;}.exam-question-image{max-height:68vh;}.exam-video-stage{min-height:150px;}.exam-media-caption{align-items:flex-start;}}
 
 /* result page */
 .result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
@@ -3719,7 +3721,7 @@ function renderExamQuestion(){
   } else if(hasImage){
     vid='<figure class="exam-media-panel exam-image-card">'
       +'<figcaption class="exam-media-heading"><span class="exam-media-icon">🖼️</span><span><strong class="exam-media-title">ภาพประกอบคำถาม</strong><small class="exam-media-subtitle">ภาพแสดงขนาดใหญ่เพื่อช่วยประกอบการตอบ</small></span></figcaption>'
-      +'<div class="exam-image-display" id="exam-image-display"><img class="exam-question-image" id="exam-question-image" src="'+escA(imageSrc)+'" alt="ภาพประกอบคำถาม ข้อที่ '+(idx+1)+'" loading="eager" decoding="async"></div>'
+      +'<div class="exam-image-display" id="exam-image-display"><div class="exam-image-loading" id="exam-image-loading" role="status" aria-live="polite">กำลังรอโหลดภาพประกอบข้อสอบ…</div><img class="exam-question-image hidden" id="exam-question-image" src="'+escA(imageSrc)+'" alt="ภาพประกอบคำถาม ข้อที่ '+(idx+1)+'" loading="eager" decoding="async"></div>'
       +'<div class="exam-image-fallback hidden" id="exam-image-fallback">ไม่สามารถโหลดภาพตัวอย่างได้ กรุณาแจ้งผู้ดูแลระบบ</div>'
       +'</figure>';
   }
@@ -3756,10 +3758,14 @@ function renderExamQuestion(){
       +'</div>'
     +'</div>';
 
-  var examImage=$('exam-question-image');
-  if(examImage)examImage.onerror=function(){
+  var examImage=$('exam-question-image'),examImageLoading=$('exam-image-loading');
+  function showExamImage(){if(examImage)examImage.classList.remove('hidden');if(examImageLoading)examImageLoading.classList.add('hidden');}
+  if(examImage){
+    examImage.onload=showExamImage;
+    if(examImage.complete&&examImage.naturalWidth)showExamImage();
+    examImage.onerror=function(){
     var img=this,fallback=$('exam-image-fallback');
-    function showFallback(){var display=document.getElementById('exam-image-display');if(display)display.classList.add('hidden');if(fallback)fallback.classList.remove('hidden');}
+    function showFallback(){var display=document.getElementById('exam-image-display');if(display)display.classList.add('hidden');if(fallback)fallback.classList.remove('hidden');if(examImageLoading)examImageLoading.classList.add('hidden');}
     if(img.dataset.serverFallbackTried){showFallback();return;}
     img.dataset.serverFallbackTried='1';
     var done=false,timer=window.setTimeout(function(){done=true;showFallback();},15000);
@@ -3770,7 +3776,8 @@ function renderExamQuestion(){
       }).withFailureHandler(function(){if(done)return;done=true;window.clearTimeout(timer);showFallback();})
         .getExamQuestionImage(S.examAttemptToken,qKey);
     }catch(e){if(!done){done=true;window.clearTimeout(timer);showFallback();}}
-  };
+    };
+  }
   var ytPoster=$('yt-poster-'+qKey);
   if(ytPoster)ytPoster.addEventListener('error',function(){this.style.display='none';});
   if(hasVideo){
