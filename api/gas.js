@@ -65,7 +65,10 @@ module.exports = async function handler(req, res) {
     const text = await upstream.text();
     let data;
     try { data = JSON.parse(text); }
-    catch (_) { throw new Error('Google Apps Script returned a non-JSON response. Check its Web App deployment and permissions.'); }
+    catch (_) {
+      const preview = text.replace(/\s+/g, ' ').slice(0, 160);
+      throw new Error(`Google Apps Script returned non-JSON (HTTP ${upstream.status}, ${upstream.headers.get('content-type') || 'unknown'}): ${preview}`);
+    }
     return res.status(200).json(data);
   } catch (error) {
     console.error('GAS proxy failed:', error);
