@@ -8,6 +8,7 @@ var SHEET_LOGIN    = "login";
 var SHEET_QUESTION = "Question";
 var SHEET_DATABASE = "Database";
 var SHEET_SAVE     = "Save";          // ★ NEW: บันทึกคำตอบรายข้อ
+var SHEET_LOGIN_CUSTOM_RESPONSES = "LoginCustomResponses";
 
 var DEFAULT_SLIDE_ID  = "19wR4DBNfyP86bCc6oYihD6ZA_AAx-7DFRbhD-39hSzQ";
 var DEFAULT_FOLDER_ID = "1s6mgX-xUssOceNzjkuVOfYRIdeGOUfJM";
@@ -138,6 +139,7 @@ function doPost(e) {
     if (!expected || payload.token !== expected) return _jsonResponse({ success: false, message: "Unauthorized" });
     var handlers = {
       getInitialData:getInitialData, loginUserByIdentity:loginUserByIdentity,
+      getLoginFormConfig:getLoginFormConfig, saveLoginFormConfig:saveLoginFormConfig,
       getEmployees:getEmployees, addEmployee:addEmployee, updateEmployee:updateEmployee, deleteEmployee:deleteEmployee,
       getQuestions:getQuestions, getQuestionsByTopic:getQuestionsByTopic, getQuestionsForUser:getQuestionsForUser,
       getQuestionsForAdmin:getQuestionsForAdmin, getPassedExams:getPassedExams, startExamAttempt:startExamAttempt,
@@ -201,6 +203,8 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
     if (!requestedName || !code) return { success:false, message:"กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ" };
     if (requiredFields.branch && !_normalizeLoginValue(extraFields.branch)) return { success:false, message:"กรุณากรอกชื่อสาขา" };
     if (requiredFields.brand && !_normalizeLoginValue(extraFields.brand)) return { success:false, message:"กรุณาเลือกแบรนด์" };
+    var customValuesResult = _normalizeLoginCustomValues(requiredFields.custom, extraFields.custom);
+    if (!customValuesResult.success) return { success:false, message:customValuesResult.message };
     loginLock.waitLock(10000);
     lockAcquired = true;
     var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
@@ -228,6 +232,7 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
       matchedRow = [_guestStaffKey(fullName, code), "", fullName, inferredBranch, code, "employee", "", "[]"];
       sheet.appendRow(matchedRow);
     }
+    _saveLoginCustomResponses(String(matchedRow[0]).trim(), customValuesResult.values);
     return {
       success:true,
       username:String(matchedRow[0]).trim(),
@@ -557,12 +562,46 @@ function _getLoginFormFields() {
   var raw = _readConfig().loginFormFields;
   var parsed = {};
   try { parsed = JSON.parse(String(raw || "{}")); } catch(e) { parsed = {}; }
-  return { branch: parsed.branch === true, brand: parsed.brand === true };
+  var custom = [], seenIds = {}, seenLabels = {};
+  if (Array.isArray(parsed.custom)) {
+    parsed.custom.slice(0,20).forEach(function(field) {
+      if (!field || typeof field !== "object") return;
+      var id = String(field.id || "").trim(), label = String(field.label || "").trim();
+      var labelKey = label.toLowerCase();
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(id) || !label || label.length > 80 || seenIds[id] || seenLabels[labelKey]) return;
+      seenIds[id] = true; seenLabels[labelKey] = true;
+      custom.push({id:id, label:label});
+    });
+  }
+  return { branch: parsed.branch === true, brand: parsed.brand === true, custom: custom };
+}
+
+function _normalizeLoginCustomValues(fields, input) {
+  var values = {};
+  if (!Array.isArray(fields) || !fields.length) return {success:true, values:values};
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {success:false, message:"กรุณากรอกข้อมูลเพิ่มเติมให้ครบ"};
+  for (var i = 0; i < fields.length; i++) {
+    var field = fields[i];
+    var value = typeof input[field.id] === "string" ? input[field.id].trim() : "";
+    if (!value) return {success:false, message:"กรุณากรอก" + field.label};
+    if (value.length > 200 || /[\u0000-\u001F\u007F]/.test(value)) return {success:false, message:"ข้อมูลในช่อง " + field.label + " ยาวเกินไปหรือมีอักขระที่ไม่รองรับ"};
+    values[field.id] = {label:field.label, value:value};
+  }
+  if (JSON.stringify(values).length > 8192) return {success:false, message:"ข้อมูลเพิ่มเติมมีขนาดใหญ่เกินไป"};
+  return {success:true, values:values};
+}
+
+function _saveLoginCustomResponses(username, values) {
+  if (!values || !Object.keys(values).length) return;
+  var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN_CUSTOM_RESPONSES);
+  if (!sheet) sheet = getSpreadsheet().insertSheet(SHEET_LOGIN_CUSTOM_RESPONSES);
+  if (sheet.getLastRow() === 0) sheet.getRange(1,1,1,3).setValues([["submittedAt","username","fieldValuesJson"]]);
+  sheet.appendRow([new Date(), String(username || ""), JSON.stringify(values)]);
 }
 
 function getLoginFormConfig() {
   try { return { success:true, fields:_getLoginFormFields() }; }
-  catch(e) { return { success:false, message:e.message, fields:{branch:false,brand:false} }; }
+  catch(e) { return { success:false, message:e.message, fields:{branch:false,brand:false,custom:[]} }; }
 }
 
 function saveLoginFormConfig(adminUsername, fields) {
@@ -571,9 +610,23 @@ function saveLoginFormConfig(adminUsername, fields) {
       typeof fields.branch !== "boolean" || typeof fields.brand !== "boolean") {
     return {success:false,message:"รูปแบบการตั้งค่าช่องเข้าสู่ระบบไม่ถูกต้อง"};
   }
+  var customInput = fields.custom === undefined ? _getLoginFormFields().custom : fields.custom;
+  if (!Array.isArray(customInput) || customInput.length > 20) return {success:false,message:"เพิ่มฟิลด์ได้ไม่เกิน 20 ช่อง"};
+  var custom = [], seenIds = {}, seenLabels = {};
+  for (var i = 0; i < customInput.length; i++) {
+    var field = customInput[i];
+    if (!field || typeof field !== "object" || Array.isArray(field)) return {success:false,message:"รูปแบบฟิลด์เพิ่มเติมไม่ถูกต้อง"};
+    var id = String(field.id || "").trim(), label = String(field.label || "").trim(), labelKey = label.toLowerCase();
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(id) || !label || label.length > 80 || seenIds[id] || seenLabels[labelKey]) {
+      return {success:false,message:"ชื่อฟิลด์ต้องไม่ว่างหรือซ้ำ และต้องไม่เกิน 80 ตัวอักษร"};
+    }
+    seenIds[id] = true; seenLabels[labelKey] = true;
+    custom.push({id:id, label:label});
+  }
   try {
-    _upsertConfig("loginFormFields", JSON.stringify({branch:fields.branch,brand:fields.brand}));
-    return {success:true,fields:{branch:fields.branch,brand:fields.brand}};
+    var saved = {branch:fields.branch,brand:fields.brand,custom:custom};
+    _upsertConfig("loginFormFields", JSON.stringify(saved));
+    return {success:true,fields:saved};
   } catch(e) { return {success:false,message:e.message}; }
 }
 

@@ -1016,13 +1016,16 @@ body.dark-mode .q-answer-card,body.dark-mode .q-media-mode{background:#151a18;}b
 
       <div class="card" style="margin-bottom:18px;border:1px solid var(--border);">
         <div style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:8px;">🪪 กำหนดข้อมูลที่ต้องกรอกก่อนเข้าสู่ระบบ</div>
-        <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px;">ชื่อ-นามสกุลและรหัสสาขาเป็นข้อมูลหลักของระบบและต้องกรอกเสมอ เลือกข้อมูลเพิ่มเติมได้จากข้อมูลพนักงานที่มีอยู่ ระบบจะตรวจสอบกับรายชื่อพนักงานก่อนอนุญาตให้เข้าสู่ระบบ</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px;">ชื่อ-นามสกุลและรหัสสาขาต้องกรอกเสมอ ช่องชื่อสาขา/แบรนด์จะตรวจจากรายชื่อพนักงาน ส่วนช่องที่เพิ่มเองเป็นช่องข้อความให้ผู้ใช้กรอก ไม่มีการดึงหรือเทียบข้อมูล และค่าจะบันทึกลง backend หลังเข้าสู่ระบบสำเร็จ</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
           <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" checked disabled> ชื่อ-นามสกุล (จำเป็น)</label>
           <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" checked disabled> รหัสสาขา (จำเป็น)</label>
           <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" id="login-require-branch"> ชื่อสาขา (ตรวจจากรายชื่อพนักงาน)</label>
           <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" id="login-require-brand"> แบรนด์ (ตรวจจากรายชื่อพนักงาน)</label>
         </div>
+        <div style="font-size:12px;font-weight:700;color:var(--navy);margin:8px 0;">ช่องกรอกเพิ่มเติมที่กำหนดเอง</div>
+        <div id="login-custom-fields-list" style="display:grid;gap:8px;margin-bottom:10px;"></div>
+        <button class="btn btn-ghost btn-sm" id="btn-add-login-custom-field" type="button" style="margin-bottom:12px;">＋ เพิ่มช่องกรอกเอง</button>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" id="btn-save-login-fields" type="button">💾 บันทึกช่องที่ต้องกรอก</button><span style="font-size:11px;color:var(--muted);">การเปลี่ยนแปลงมีผลกับการเข้าสู่ระบบครั้งถัดไป</span></div>
       </div>
 
@@ -1497,7 +1500,7 @@ if (typeof google === 'undefined' || !google.script) {
 var BRANDS = ['Samsung','Vivo','Honor','AIS','Oppo','Realme','Xiaomi','Infinix','Techno'];
 
 var S = {
-  user:null, employees:[], questions:[], database:[], loginFormConfig:{branch:false,brand:false}, loginFormReady:false,
+  user:null, employees:[], questions:[], database:[], loginFormConfig:{branch:false,brand:false,custom:[]}, loginFormReady:false,
   examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, examScores:{}, examRandomize:{}, maxViolations:3 },
   examAttempts: {},   // { examTitle: count } ของ user ปัจจุบัน
   editingEmp:null, editingQ:null, pendingQuestionImage:null, questionImageRequest:0,
@@ -1548,6 +1551,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   $('btn-save-config').addEventListener('click', saveConfig);
   $('btn-save-login-fields').addEventListener('click', saveLoginFormConfig);
+  $('btn-add-login-custom-field').addEventListener('click', addLoginCustomField);
   $('btn-save-violations').addEventListener('click', saveViolationConfig);
   $('btn-viol-minus').addEventListener('click', function(){
     var inp=$('cfg-max-violations'); var v=Math.max(1,parseInt(inp.value)||3)-1; inp.value=Math.max(1,v); updateViolConfigInfo();
@@ -1694,21 +1698,41 @@ function restoreSavedUser(){
 }
 function normalizeLoginFormConfig(fields){
   fields=fields&&typeof fields==='object'?fields:{};
-  return {branch:fields.branch===true,brand:fields.brand===true};
+  var seen={},custom=Array.isArray(fields.custom)?fields.custom.filter(function(field){
+    var id=field&&String(field.id||''),label=field&&String(field.label||'').trim();
+    return field&&typeof field==='object'&&/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(id)&&label&&label.length<=80&&!seen[id]&&(seen[id]=true);
+  }).slice(0,20).map(function(field){return {id:String(field.id),label:String(field.label).trim()};}):[];
+  return {branch:fields.branch===true,brand:fields.brand===true,custom:custom};
 }
 function renderLoginFormFields(){
-  var fields=normalizeLoginFormConfig(S.loginFormConfig),html='';
-  if(fields.branch) html+='<div class="fg"><label class="lbl" for="inp-login-branch">ชื่อสาขา <span style="color:#b42318;">*</span></label><input class="inp" id="inp-login-branch" placeholder="กรอกชื่อสาขาตามรายชื่อพนักงาน" autocomplete="organization" required></div>';
-  if(fields.brand) html+='<div class="fg"><label class="lbl" for="inp-login-brand">แบรนด์ <span style="color:#b42318;">*</span></label><select class="inp" id="inp-login-brand" required><option value="">เลือกแบรนด์</option>'+BRANDS.map(function(b){return '<option value="'+b.id+'">'+b.label+'</option>';}).join('')+'</select></div>';
-  $('login-extra-fields').innerHTML=html;
-  ['inp-login-branch','inp-login-brand'].forEach(function(id){var el=$(id);if(el)el.addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});});
+  var fields=normalizeLoginFormConfig(S.loginFormConfig),box=$('login-extra-fields');
+  if(!box)return;
+  box.textContent='';
+  function addTextField(id,labelText,placeholder,autocomplete,maxLength){
+    var fg=document.createElement('div');fg.className='fg';
+    var label=document.createElement('label');label.className='lbl';label.htmlFor=id;label.textContent=labelText+' *';
+    var input=document.createElement('input');input.className='inp';input.id=id;input.type='text';input.placeholder=placeholder||'';input.autocomplete=autocomplete||'off';input.required=true;input.maxLength=maxLength||200;
+    input.addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
+    fg.appendChild(label);fg.appendChild(input);box.appendChild(fg);
+  }
+  if(fields.branch)addTextField('inp-login-branch','ชื่อสาขา','กรอกชื่อสาขาตามรายชื่อพนักงาน','organization',120);
+  if(fields.brand){
+    var fg=document.createElement('div');fg.className='fg';
+    var label=document.createElement('label');label.className='lbl';label.htmlFor='inp-login-brand';label.textContent='แบรนด์ *';
+    var select=document.createElement('select');select.className='inp';select.id='inp-login-brand';select.required=true;
+    var empty=document.createElement('option');empty.value='';empty.textContent='เลือกแบรนด์';select.appendChild(empty);
+    BRANDS.forEach(function(brand){var option=document.createElement('option');option.value=brand;option.textContent=brand;select.appendChild(option);});
+    select.addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
+    fg.appendChild(label);fg.appendChild(select);box.appendChild(fg);
+  }
+  fields.custom.forEach(function(field){addTextField('inp-login-custom-'+field.id,field.label,'กรอก'+field.label,'off',200);});
 }
 function loadLoginFormConfig(){
   var btn=$('btn-login');
   google.script.run.withSuccessHandler(function(r){
     S.loginFormConfig=normalizeLoginFormConfig(r&&r.success?r.fields:null);renderLoginFormFields();S.loginFormReady=true;btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
   }).withFailureHandler(function(){
-    S.loginFormConfig={branch:false,brand:false};renderLoginFormFields();S.loginFormReady=true;btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
+    S.loginFormConfig={branch:false,brand:false,custom:[]};renderLoginFormFields();S.loginFormReady=true;btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
   }).getLoginFormConfig();
 }
 function completeUserLogin(user,storageKey){
@@ -1724,9 +1748,12 @@ function doLogin(){
   var fullname=$('inp-fullname').value.trim().replace(/\s+/g,' '),branchcode=$('inp-branchcode').value.trim();
   var missing=!fullname?$('inp-fullname'):(!branchcode?$('inp-branchcode'):null);
   if(missing){errEl.textContent='กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ';errEl.classList.remove('hidden');missing.focus();return;}
-  var extra={branch:'',brand:''},required=normalizeLoginFormConfig(S.loginFormConfig);
+  var extra={branch:'',brand:'',custom:{}},required=normalizeLoginFormConfig(S.loginFormConfig);
   if(required.branch){extra.branch=$('inp-login-branch').value.trim();if(!extra.branch){errEl.textContent='กรุณากรอกชื่อสาขา';errEl.classList.remove('hidden');$('inp-login-branch').focus();return;}}
   if(required.brand){extra.brand=$('inp-login-brand').value.trim();if(!extra.brand){errEl.textContent='กรุณาเลือกแบรนด์';errEl.classList.remove('hidden');$('inp-login-brand').focus();return;}}
+  var missingCustom=null;
+  required.custom.forEach(function(field){var input=$('inp-login-custom-'+field.id),value=input?input.value.trim():'';if(!value&&!missingCustom)missingCustom={field:field,input:input};else if(input)extra.custom[field.id]=value;});
+  if(missingCustom){errEl.textContent='กรุณากรอก'+missingCustom.field.label;errEl.classList.remove('hidden');if(missingCustom.input)missingCustom.input.focus();return;}
   btn.disabled=true;btn.textContent='กำลังเข้าสู่ระบบ...';
   var loginRunner=google.script.run.withSuccessHandler(function(res){
     btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
@@ -1750,8 +1777,7 @@ function doLogin(){
       :'เข้าสู่ระบบไม่สำเร็จ: '+message;
     errEl.classList.remove('hidden');
   });
-  if(required.branch||required.brand) loginRunner.loginUserByIdentity(fullname,branchcode,extra);
-  else loginRunner.loginUserByIdentity(fullname,branchcode);
+  loginRunner.loginUserByIdentity(fullname,branchcode,extra);
 }
 function showWelcomeScreen(user){
   $('wc-name').textContent=user.name||'-';
@@ -2690,6 +2716,7 @@ function renderExamManage(){
   if(S.exmTopic===undefined) S.exmTopic=null;
   $('login-require-branch').checked=!!S.loginFormConfig.branch;
   $('login-require-brand').checked=!!S.loginFormConfig.brand;
+  renderLoginCustomFieldsEditor(S.loginFormConfig.custom||[]);
   $('cfg-pass-pct').value=S.examConfig.passPercent||70;
   $('cfg-current-info').textContent='เกณฑ์ปัจจุบัน: '+(S.examConfig.passPercent||70)+'%  |  คำถาม: '+S.questions.length+' ข้อ  |  '+S.topics.length+' ชุดข้อสอบ';
   var mv=S.examConfig.maxViolations||3;
@@ -2886,12 +2913,47 @@ function saveConfig(){
   }).saveExamConfig(S.examConfig);
 }
 
+function readLoginCustomFieldDraft(){
+  var root=$('login-custom-fields-list');
+  if(!root)return [];
+  return Array.prototype.slice.call(root.querySelectorAll('.login-custom-label')).map(function(input){
+    return {id:input.dataset.fieldId,label:input.value.trim()};
+  });
+}
+function renderLoginCustomFieldsEditor(fields){
+  var root=$('login-custom-fields-list');
+  if(!root)return;
+  root.textContent='';
+  if(!fields.length){var empty=document.createElement('div');empty.style.cssText='font-size:12px;color:var(--muted);padding:8px 0;';empty.textContent='ยังไม่มีช่องเพิ่มเติม';root.appendChild(empty);return;}
+  fields.forEach(function(field){
+    var row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;';
+    var input=document.createElement('input');input.type='text';input.className='inp login-custom-label';input.dataset.fieldId=field.id;input.value=field.label||'';input.maxLength=80;input.placeholder='ชื่อช่อง เช่น รหัสพนักงาน';input.setAttribute('aria-label','ชื่อช่องข้อมูลเพิ่มเติม');
+    var remove=document.createElement('button');remove.type='button';remove.className='btn btn-ghost btn-sm';remove.textContent='ลบ';remove.setAttribute('aria-label','ลบช่อง '+(field.label||''));remove.addEventListener('click',function(){renderLoginCustomFieldsEditor(readLoginCustomFieldDraft().filter(function(item){return item.id!==field.id;}));});
+    row.appendChild(input);row.appendChild(remove);root.appendChild(row);
+  });
+}
+function addLoginCustomField(){
+  var fields=readLoginCustomFieldDraft();
+  if(fields.length>=20){showToast('เพิ่มช่องไม่ได้','กำหนดได้สูงสุด 20 ช่อง','error');return;}
+  var id='field_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+  fields.push({id:id,label:''});renderLoginCustomFieldsEditor(fields);
+  var input=$('login-custom-fields-list').querySelector('[data-field-id="'+id+'"]');if(input)input.focus();
+}
 function saveLoginFormConfig(){
-  var fields={branch:$('login-require-branch').checked,brand:$('login-require-brand').checked};
+  var custom=readLoginCustomFieldDraft();
+  if(custom.length>20){showToast('บันทึกไม่ได้','เพิ่มได้สูงสุด 20 ช่อง','error');return;}
+  var labels={};
+  for(var i=0;i<custom.length;i++){
+    custom[i].label=String(custom[i].label||'').trim();
+    var normalized=custom[i].label.toLowerCase();
+    if(!custom[i].label||custom[i].label.length>80||labels[normalized]){showToast('บันทึกไม่ได้','กรุณาระบุชื่อช่องที่ไม่ว่างและไม่ซ้ำกัน (ไม่เกิน 80 ตัวอักษร)','error');return;}
+    labels[normalized]=true;
+  }
+  var fields={branch:$('login-require-branch').checked,brand:$('login-require-brand').checked,custom:custom};
   var btn=$('btn-save-login-fields');btn.disabled=true;
   google.script.run.withSuccessHandler(function(r){
     btn.disabled=false;
-    if(r&&r.success){S.loginFormConfig=normalizeLoginFormConfig(fields);renderLoginFormFields();showToast('บันทึกข้อมูลเรียบร้อย','อัปเดตช่องที่ต้องกรอกในหน้าเข้าสู่ระบบแล้ว','success');}
+    if(r&&r.success){S.loginFormConfig=normalizeLoginFormConfig(r.fields||fields);renderLoginFormFields();renderLoginCustomFieldsEditor(S.loginFormConfig.custom);showToast('บันทึกข้อมูลเรียบร้อย','ช่องที่เพิ่มจะแสดงในหน้าเข้าสู่ระบบและบันทึกค่าลง backend หลัง login สำเร็จ','success');}
     else showToast('เกิดข้อผิดพลาด',r&&r.message||'บันทึกการตั้งค่าไม่สำเร็จ','error');
   }).withFailureHandler(function(e){btn.disabled=false;showToast('เกิดข้อผิดพลาด',e&&e.message||'บันทึกการตั้งค่าไม่สำเร็จ','error');})
     .saveLoginFormConfig(S.user.username,fields);
