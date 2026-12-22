@@ -55,8 +55,8 @@ a{-webkit-tap-highlight-color:transparent;}
 .pw-strength-label{font-size:11px;margin-top:3px;font-weight:600;}
 
 /* LOGIN */
-#login-page{position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#2f2f2f 0%,var(--pri) 60%,#12b76a 100%);display:flex;align-items:center;justify-content:center;}
-.login-box{background:rgba(255,255,255,.97);border-radius:20px;padding:46px 38px;width:400px;box-shadow:0 30px 80px rgba(0,0,0,.22);}
+#login-page{position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#2f2f2f 0%,var(--pri) 60%,#12b76a 100%);display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:16px;}
+.login-box{background:rgba(255,255,255,.97);border-radius:20px;padding:46px 38px;width:400px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;margin:auto;box-shadow:0 30px 80px rgba(0,0,0,.22);}
 .login-logo{text-align:center;margin-bottom:30px;}
 .login-icon{width:62px;height:62px;background:linear-gradient(135deg,var(--pri),#12b76a);border-radius:15px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:26px;}
 .login-title{font-size:20px;font-weight:800;color:var(--navy);}
@@ -860,10 +860,11 @@ body.dark-mode .q-answer-card,body.dark-mode .q-media-mode{background:#151a18;}b
       <div class="login-subtitle">TechSwap Online Examination System</div>
     </div>
     <div id="login-error" class="alert alert-danger hidden"></div>
-    <div class="fg"><label class="lbl" for="inp-fullname">ชื่อ-นามสกุล</label><input class="inp" id="inp-fullname" placeholder="กรอกชื่อและนามสกุล" autocomplete="name" required></div>
-    <div class="fg"><label class="lbl" for="inp-branchcode">รหัสสาขา</label><input class="inp" id="inp-branchcode" placeholder="กรอกรหัสสาขา เช่น BK001" autocomplete="off" required></div>
+    <div class="fg"><label class="lbl" for="inp-fullname">ชื่อ-นามสกุล <span style="color:#b42318;">*</span></label><input class="inp" id="inp-fullname" placeholder="กรอกชื่อและนามสกุล" autocomplete="name" required></div>
+    <div class="fg"><label class="lbl" for="inp-branchcode">รหัสสาขา <span style="color:#b42318;">*</span></label><input class="inp" id="inp-branchcode" placeholder="กรอกรหัสสาขา เช่น BK001" autocomplete="off" required></div>
+    <div id="login-extra-fields"></div>
     <div id="login-mode-note" style="font-size:12px;color:var(--muted);text-align:center;margin:4px 0 12px;">ใช้ข้อมูลที่ผู้ดูแลเพิ่มไว้ในรายชื่อพนักงาน</div>
-    <button class="btn btn-primary btn-full" id="btn-login">เข้าสู่ระบบ</button>
+    <button class="btn btn-primary btn-full" id="btn-login" disabled>กำลังโหลดแบบฟอร์ม...</button>
   </div>
 </div>
 
@@ -1011,6 +1012,18 @@ body.dark-mode .q-answer-card,body.dark-mode .q-media-mode{background:#151a18;}b
           </div>
           <div id="toggle-status-box" class="alert alert-danger">พนักงานไม่สามารถเข้าสอบได้ในขณะนี้</div>
         </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;border:1px solid var(--border);">
+        <div style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:8px;">🪪 กำหนดข้อมูลที่ต้องกรอกก่อนเข้าสู่ระบบ</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px;">ชื่อ-นามสกุลและรหัสสาขาเป็นข้อมูลหลักของระบบและต้องกรอกเสมอ เลือกข้อมูลเพิ่มเติมได้จากข้อมูลพนักงานที่มีอยู่ ระบบจะตรวจสอบกับรายชื่อพนักงานก่อนอนุญาตให้เข้าสู่ระบบ</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
+          <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" checked disabled> ชื่อ-นามสกุล (จำเป็น)</label>
+          <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" checked disabled> รหัสสาขา (จำเป็น)</label>
+          <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" id="login-require-branch"> ชื่อสาขา (ตรวจจากรายชื่อพนักงาน)</label>
+          <label style="display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px;"><input type="checkbox" id="login-require-brand"> แบรนด์ (ตรวจจากรายชื่อพนักงาน)</label>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" id="btn-save-login-fields" type="button">💾 บันทึกช่องที่ต้องกรอก</button><span style="font-size:11px;color:var(--muted);">การเปลี่ยนแปลงมีผลกับการเข้าสู่ระบบครั้งถัดไป</span></div>
       </div>
 
       <!-- ★ ANTI-CHEAT CONFIG -->
@@ -1484,7 +1497,7 @@ if (typeof google === 'undefined' || !google.script) {
 var BRANDS = ['Samsung','Vivo','Honor','AIS','Oppo','Realme','Xiaomi','Infinix','Techno'];
 
 var S = {
-  user:null, employees:[], questions:[], database:[],
+  user:null, employees:[], questions:[], database:[], loginFormConfig:{branch:false,brand:false}, loginFormReady:false,
   examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, examScores:{}, examRandomize:{}, maxViolations:3 },
   examAttempts: {},   // { examTitle: count } ของ user ปัจจุบัน
   editingEmp:null, editingQ:null, pendingQuestionImage:null, questionImageRequest:0,
@@ -1517,6 +1530,7 @@ var BRANDS = [
 document.addEventListener('DOMContentLoaded', function() {
   restoreSavedUser();
   applyThemePreference(S.user);
+  loadLoginFormConfig();
   $('btn-login').addEventListener('click', doLogin);
   $('btn-dashboard-theme').addEventListener('click', toggleDashboardTheme);
   $('btn-user-theme').addEventListener('click', toggleDashboardTheme);
@@ -1533,6 +1547,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   $('btn-save-config').addEventListener('click', saveConfig);
+  $('btn-save-login-fields').addEventListener('click', saveLoginFormConfig);
   $('btn-save-violations').addEventListener('click', saveViolationConfig);
   $('btn-viol-minus').addEventListener('click', function(){
     var inp=$('cfg-max-violations'); var v=Math.max(1,parseInt(inp.value)||3)-1; inp.value=Math.max(1,v); updateViolConfigInfo();
@@ -1677,6 +1692,25 @@ function restoreSavedUser(){
     S.user=restored;$('login-page').classList.add('hidden');enterApp();
   }catch(e){try{localStorage.removeItem('excamCurrentUser');sessionStorage.removeItem('excamAdminSession');}catch(ignore){}}
 }
+function normalizeLoginFormConfig(fields){
+  fields=fields&&typeof fields==='object'?fields:{};
+  return {branch:fields.branch===true,brand:fields.brand===true};
+}
+function renderLoginFormFields(){
+  var fields=normalizeLoginFormConfig(S.loginFormConfig),html='';
+  if(fields.branch) html+='<div class="fg"><label class="lbl" for="inp-login-branch">ชื่อสาขา <span style="color:#b42318;">*</span></label><input class="inp" id="inp-login-branch" placeholder="กรอกชื่อสาขาตามรายชื่อพนักงาน" autocomplete="organization" required></div>';
+  if(fields.brand) html+='<div class="fg"><label class="lbl" for="inp-login-brand">แบรนด์ <span style="color:#b42318;">*</span></label><select class="inp" id="inp-login-brand" required><option value="">เลือกแบรนด์</option>'+BRANDS.map(function(b){return '<option value="'+b.id+'">'+b.label+'</option>';}).join('')+'</select></div>';
+  $('login-extra-fields').innerHTML=html;
+  ['inp-login-branch','inp-login-brand'].forEach(function(id){var el=$(id);if(el)el.addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});});
+}
+function loadLoginFormConfig(){
+  var btn=$('btn-login');
+  google.script.run.withSuccessHandler(function(r){
+    S.loginFormConfig=normalizeLoginFormConfig(r&&r.success?r.fields:null);renderLoginFormFields();S.loginFormReady=true;btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
+  }).withFailureHandler(function(){
+    S.loginFormConfig={branch:false,brand:false};renderLoginFormFields();S.loginFormReady=true;btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
+  }).getLoginFormConfig();
+}
 function completeUserLogin(user,storageKey){
   try{
     if(storageKey==='excamAdminSession'){sessionStorage.setItem(storageKey,JSON.stringify(user));localStorage.removeItem('excamCurrentUser');}
@@ -1686,11 +1720,15 @@ function completeUserLogin(user,storageKey){
 }
 function doLogin(){
   var errEl=$('login-error'),btn=$('btn-login');errEl.classList.add('hidden');
+  if(!S.loginFormReady){errEl.textContent='กำลังโหลดแบบฟอร์มเข้าสู่ระบบ กรุณารอสักครู่';errEl.classList.remove('hidden');return;}
   var fullname=$('inp-fullname').value.trim().replace(/\s+/g,' '),branchcode=$('inp-branchcode').value.trim();
   var missing=!fullname?$('inp-fullname'):(!branchcode?$('inp-branchcode'):null);
   if(missing){errEl.textContent='กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ';errEl.classList.remove('hidden');missing.focus();return;}
+  var extra={branch:'',brand:''},required=normalizeLoginFormConfig(S.loginFormConfig);
+  if(required.branch){extra.branch=$('inp-login-branch').value.trim();if(!extra.branch){errEl.textContent='กรุณากรอกชื่อสาขา';errEl.classList.remove('hidden');$('inp-login-branch').focus();return;}}
+  if(required.brand){extra.brand=$('inp-login-brand').value.trim();if(!extra.brand){errEl.textContent='กรุณาเลือกแบรนด์';errEl.classList.remove('hidden');$('inp-login-brand').focus();return;}}
   btn.disabled=true;btn.textContent='กำลังเข้าสู่ระบบ...';
-  google.script.run.withSuccessHandler(function(res){
+  var loginRunner=google.script.run.withSuccessHandler(function(res){
     btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
     if(!res||!res.success){
       var responseMessage=res&&res.message||'ระบบไม่สามารถเริ่มต้นการเข้าสู่ระบบได้';
@@ -1711,7 +1749,9 @@ function doLogin(){
       ?'Backend ที่เชื่อมอยู่ยังไม่รองรับการเข้าสู่ระบบแบบใหม่ กรุณาอัปเดตและ Deploy api/gas.js กับ Apps Script เวอร์ชันล่าสุด'
       :'เข้าสู่ระบบไม่สำเร็จ: '+message;
     errEl.classList.remove('hidden');
-  }).loginUserByIdentity(fullname,branchcode);
+  });
+  if(required.branch||required.brand) loginRunner.loginUserByIdentity(fullname,branchcode,extra);
+  else loginRunner.loginUserByIdentity(fullname,branchcode);
 }
 function showWelcomeScreen(user){
   $('wc-name').textContent=user.name||'-';
@@ -1851,6 +1891,7 @@ function doLogout(){
   $('login-page').classList.remove('hidden');
   $('welcome-screen').classList.add('hidden');
   $('inp-fullname').value=''; $('inp-branchcode').value='';
+  if($('inp-login-branch'))$('inp-login-branch').value='';if($('inp-login-brand'))$('inp-login-brand').value='';
   $('login-error').classList.add('hidden');
 }
 
@@ -1923,6 +1964,7 @@ function loadAllData(cb){
           examRandomize: r.examConfig.examRandomize || {},
           maxViolations: r.examConfig.maxViolations || 3
         };
+        S.loginFormConfig=normalizeLoginFormConfig(r.examConfig.loginFormFields||S.loginFormConfig);
       }
       if(cb) cb();
     })
@@ -2646,6 +2688,8 @@ function showAlert(id,msg,cls){var el=$(id);if(!el)return;el.className='alert '+
 // ============================================================
 function renderExamManage(){
   if(S.exmTopic===undefined) S.exmTopic=null;
+  $('login-require-branch').checked=!!S.loginFormConfig.branch;
+  $('login-require-brand').checked=!!S.loginFormConfig.brand;
   $('cfg-pass-pct').value=S.examConfig.passPercent||70;
   $('cfg-current-info').textContent='เกณฑ์ปัจจุบัน: '+(S.examConfig.passPercent||70)+'%  |  คำถาม: '+S.questions.length+' ข้อ  |  '+S.topics.length+' ชุดข้อสอบ';
   var mv=S.examConfig.maxViolations||3;
@@ -2840,6 +2884,17 @@ function saveConfig(){
     hideGlobalLoading();
     showToast('เกิดข้อผิดพลาด', e.message, 'error');
   }).saveExamConfig(S.examConfig);
+}
+
+function saveLoginFormConfig(){
+  var fields={branch:$('login-require-branch').checked,brand:$('login-require-brand').checked};
+  var btn=$('btn-save-login-fields');btn.disabled=true;
+  google.script.run.withSuccessHandler(function(r){
+    btn.disabled=false;
+    if(r&&r.success){S.loginFormConfig=normalizeLoginFormConfig(fields);renderLoginFormFields();showToast('บันทึกข้อมูลเรียบร้อย','อัปเดตช่องที่ต้องกรอกในหน้าเข้าสู่ระบบแล้ว','success');}
+    else showToast('เกิดข้อผิดพลาด',r&&r.message||'บันทึกการตั้งค่าไม่สำเร็จ','error');
+  }).withFailureHandler(function(e){btn.disabled=false;showToast('เกิดข้อผิดพลาด',e&&e.message||'บันทึกการตั้งค่าไม่สำเร็จ','error');})
+    .saveLoginFormConfig(S.user.username,fields);
 }
 
 function updateViolConfigInfo(){

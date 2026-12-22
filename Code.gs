@@ -102,7 +102,8 @@ function getInitialData(username, role) {
       certSlideId: String(cfg.certSlideId || DEFAULT_SLIDE_ID).trim(),
       certFolderId: String(cfg.certFolderId || DEFAULT_FOLDER_ID).trim(),
       examLimits: limits, examScores: scores, examRandomize: randomize,
-      maxViolations: parseInt(cfg.maxViolations) || 3
+      maxViolations: parseInt(cfg.maxViolations) || 3,
+      loginFormFields: _getLoginFormFields()
     };
     var qRes = actualRole === "admin" ? getQuestionsForAdmin(username) : getQuestionsForUser(username);
     var questions = qRes.success ? qRes.data : [];
@@ -182,6 +183,12 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
   var loginLock = LockService.getScriptLock();
   var lockAcquired = false;
   try {
+    var extraFields = {};
+    if (branchcode && typeof branchcode === "object" && !Array.isArray(branchcode)) {
+      extraFields = branchcode;
+      branchcode = undefined;
+    }
+    var requiredFields = _getLoginFormFields();
     var fullName, requestedName, code;
     if (branchcode === undefined) {
       fullName = String(nameOrFirst || "").trim().replace(/\s+/g, " ");
@@ -192,6 +199,8 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
     }
     requestedName = _normalizeLoginValue(fullName);
     if (!requestedName || !code) return { success:false, message:"กรุณากรอกชื่อ-นามสกุล และรหัสสาขาให้ครบ" };
+    if (requiredFields.branch && !_normalizeLoginValue(extraFields.branch)) return { success:false, message:"กรุณากรอกชื่อสาขา" };
+    if (requiredFields.brand && !_normalizeLoginValue(extraFields.brand)) return { success:false, message:"กรุณาเลือกแบรนด์" };
     loginLock.waitLock(10000);
     lockAcquired = true;
     var sheet = getSpreadsheet().getSheetByName(SHEET_LOGIN);
@@ -200,13 +209,19 @@ function loginUserByIdentity(nameOrFirst, lastNameOrBranchcode, branchcode) {
       sheet.getRange(1,1,1,8).setValues([["staffKey","legacyUnused","name","branch","branchcode","role","brand","allowedTopics"]]);
     }
     var data = sheet.getDataRange().getValues();
-    var matchedRow = null, inferredBranch = "";
+    var matchedRow = null, inferredBranch = "", matchCount = 0;
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
       if (!String(r[0] || "").trim()) continue;
       if (_normalizeLoginValue(r[4]) === _normalizeLoginValue(code) && !inferredBranch) inferredBranch = String(r[3] || code).trim();
-      if (!matchedRow && _normalizeLoginValue(r[2]) === requestedName && _normalizeLoginValue(r[4]) === _normalizeLoginValue(code)) matchedRow = r;
+      if (_normalizeLoginValue(r[2]) !== requestedName || _normalizeLoginValue(r[4]) !== _normalizeLoginValue(code)) continue;
+      if (requiredFields.branch && _normalizeLoginValue(r[3]) !== _normalizeLoginValue(extraFields.branch)) continue;
+      if (requiredFields.brand && _normalizeLoginValue(r[6]) !== _normalizeLoginValue(extraFields.brand)) continue;
+      matchCount++;
+      if (!matchedRow) matchedRow = r;
     }
+    if ((requiredFields.branch || requiredFields.brand) && matchCount > 1) return { success:false, message:"พบข้อมูลพนักงานซ้ำกัน กรุณาติดต่อผู้ดูแลระบบ" };
+    if ((requiredFields.branch || requiredFields.brand) && !matchedRow) return { success:false, message:"ข้อมูลไม่ตรงกับรายชื่อพนักงาน กรุณาตรวจสอบข้อมูลหรือติดต่อผู้ดูแลระบบ" };
     if (matchedRow) inferredBranch = String(matchedRow[3] || code).trim();
     if (!inferredBranch) inferredBranch = code;
     if (!matchedRow) {
@@ -520,7 +535,7 @@ function _getConfigSheet() {
   var sheet = ss.getSheetByName("Config");
   if (!sheet) {
     sheet = ss.insertSheet("Config");
-    sheet.getRange("A1:B6").setValues([
+    sheet.getRange("A1:B5").setValues([
       ["passPercent",  70],
       ["examOpen",     true],
       ["certEnabled",  false],
@@ -536,6 +551,30 @@ function _readConfig() {
   var cfg  = {};
   data.forEach(function(r){ cfg[String(r[0])] = r[1]; });
   return cfg;
+}
+
+function _getLoginFormFields() {
+  var raw = _readConfig().loginFormFields;
+  var parsed = {};
+  try { parsed = JSON.parse(String(raw || "{}")); } catch(e) { parsed = {}; }
+  return { branch: parsed.branch === true, brand: parsed.brand === true };
+}
+
+function getLoginFormConfig() {
+  try { return { success:true, fields:_getLoginFormFields() }; }
+  catch(e) { return { success:false, message:e.message, fields:{branch:false,brand:false} }; }
+}
+
+function saveLoginFormConfig(adminUsername, fields) {
+  if (!_isAdmin(adminUsername)) return {success:false,message:"ไม่มีสิทธิ์แก้ไขการตั้งค่า"};
+  if (!fields || typeof fields !== "object" || Array.isArray(fields) ||
+      typeof fields.branch !== "boolean" || typeof fields.brand !== "boolean") {
+    return {success:false,message:"รูปแบบการตั้งค่าช่องเข้าสู่ระบบไม่ถูกต้อง"};
+  }
+  try {
+    _upsertConfig("loginFormFields", JSON.stringify({branch:fields.branch,brand:fields.brand}));
+    return {success:true,fields:{branch:fields.branch,brand:fields.brand}};
+  } catch(e) { return {success:false,message:e.message}; }
 }
 
 function _upsertConfig(key, val) {
@@ -566,7 +605,8 @@ function getExamConfig() {
       examLimits:    limits,
       examScores:    scores,
       examRandomize: (function(){try{return JSON.parse(String(cfg["examRandomize"]||"{}"));}catch(e){return {};}})(),
-      maxViolations: parseInt(cfg["maxViolations"]) || 3
+      maxViolations: parseInt(cfg["maxViolations"]) || 3,
+      loginFormFields: _getLoginFormFields()
     };
   } catch(e) {
     return { success: true, passPercent: 70, examOpen: true, certEnabled: false, certSlideId: "", certFolderId: "", examLimits: {}, examScores: {}, maxViolations: 3 };
