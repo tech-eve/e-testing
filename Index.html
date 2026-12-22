@@ -3762,7 +3762,7 @@ function renderExamQuestion(){
       +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px;">'
         +'<span style="font-size:13px;font-weight:800;color:var(--pri);">ข้อที่ '+(idx+1)+' / '+qs.length+'</span>'
         +'<span class="badge-topic" style="font-size:11px;">'+escH(S.selectedTopic)+'</span>'
-        +'<span style="font-size:12px;color:var(--muted);">ตอบแล้ว '+answered+' ข้อ</span>'
+        +'<span id="exam-answered-count" style="font-size:12px;color:var(--muted);">ตอบแล้ว '+answered+' ข้อ</span>'
       +'</div>'
       // Progress bar
       +'<div class="prog-wrap" style="margin-bottom:14px;"><div class="prog-bar" style="width:'+pct2+'%"></div></div>'
@@ -3770,7 +3770,7 @@ function renderExamQuestion(){
       +'<div style="font-size:16px;font-weight:700;color:var(--navy);margin-bottom:16px;line-height:1.7;">'+(idx+1)+'. '+q.question+'</div>'
       +vid+ch
       // Nav buttons
-      +'<div style="display:flex;gap:8px;margin-top:18px;">'
+      +'<div id="exam-nav-actions" style="display:flex;gap:8px;margin-top:18px;">'
         +prevBtn+nextBtn
       +'</div>'
     +'</div>';
@@ -3826,7 +3826,42 @@ function selectAnswer(qId,num){
   if(!q)return;
   if(toEmbed(q.video_detail)&&!S.videoWatched[key])return;
   S.examAnswers[key]=num;
-  renderExamQuestion();
+  updateExamAnswerUI(key,num);
+}
+
+function updateExamAnswerUI(qKey,num){
+  // อัปเดตเฉพาะตัวเลือกที่เปลี่ยน ไม่ render exam-body ใหม่
+  document.querySelectorAll('.choice[data-qid]').forEach(function(choice){
+    if(String(choice.dataset.qid)!==String(qKey))return;
+    choice.classList.toggle('selected',String(choice.dataset.num)===String(num));
+  });
+
+  var answered=Object.keys(S.examAnswers).length;
+  var countEl=$('exam-answered-count');
+  if(countEl)countEl.textContent='ตอบแล้ว '+answered+' ข้อ';
+
+  // ปรับสถานะปุ่มหมายเลขข้อสอบ โดยคง DOM ของภาพและวิดีโอเดิมไว้
+  document.querySelectorAll('.q-palette [data-action="goto-q"]').forEach(function(item){
+    var idx=parseInt(item.dataset.idx,10),itemKey=String(S.currentTopicQs[idx]&&S.currentTopicQs[idx].id||'');
+    item.classList.toggle('answered',!!S.examAnswers[itemKey]);
+    item.classList.toggle('current',idx===S.examCurQ);
+  });
+
+  var qs=S.currentTopicQs,idx=S.examCurQ;
+  var nav=$('exam-nav-actions');
+  if(!nav)return;
+  var currentKey=String(qs[idx]&&qs[idx].id||'');
+  var currentAnswered=!!S.examAnswers[currentKey];
+  var nextHtml=idx<qs.length-1
+    ?(currentAnswered
+      ?'<button class="btn btn-primary" style="flex:1;" data-action="next-q">ถัดไป →</button>'
+      :'<button class="btn btn-primary" style="flex:1;opacity:.45;" disabled title="ตอบข้อนี้ก่อน">ถัดไป →</button>')
+    :(answered>=qs.length
+      ?'<button class="btn btn-success" style="flex:1;" data-action="submit-exam">✅ ส่งคำตอบ</button>'
+      :'<button class="btn btn-success" style="flex:1;opacity:.6;" disabled>ตอบไม่ครบ ('+answered+'/'+qs.length+')</button>');
+  nav.innerHTML=(idx>0
+    ?'<button class="btn btn-ghost" style="flex:1;" data-action="prev-q">← ก่อนหน้า</button>'
+    :'<button class="btn btn-ghost" style="flex:1;opacity:.4;" disabled>← ก่อนหน้า</button>')+nextHtml;
 }
 
 // ============================================================
