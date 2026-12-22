@@ -39,6 +39,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const requestBody = JSON.stringify({ token, method: payload.method, args: payload.args || [] });
+    let cookie = '';
     let upstream = await fetch(gasUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -50,9 +51,13 @@ module.exports = async function handler(req, res) {
     for (let redirects = 0; redirects < 5 && upstream.status >= 300 && upstream.status < 400; redirects += 1) {
       const location = upstream.headers.get('location');
       if (!location) break;
+      const setCookie = upstream.headers.get('set-cookie');
+      if (setCookie) cookie = setCookie.split(',').map(value => value.split(';', 1)[0]).join('; ');
+      const headers = { 'Content-Type': 'application/json' };
+      if (cookie) headers.Cookie = cookie;
       upstream = await fetch(new URL(location, gasUrl), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: requestBody,
         redirect: 'manual'
       });
