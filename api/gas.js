@@ -1,5 +1,6 @@
 const ALLOWED_METHODS = new Set([
   'getInitialData', 'loginUserByIdentity', 'getEmployees', 'addEmployee',
+  'getLoginFormConfig', 'saveLoginFormConfig',
   'updateEmployee', 'deleteEmployee', 'getQuestions', 'getQuestionsByTopic',
   'getQuestionsForUser', 'getQuestionsForAdmin', 'getPassedExams', 'startExamAttempt', 'submitExamAttempt', 'addQuestion', 'updateQuestion',
   'uploadQuestionImage',
