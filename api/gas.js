@@ -5,7 +5,7 @@ const ALLOWED_METHODS = new Set([
   'getQuestionsForUser', 'getQuestionsForAdmin', 'getPassedExams', 'startExamAttempt', 'submitExamAttempt', 'addQuestion', 'updateQuestion',
   'uploadQuestionImage',
   'deleteQuestion', 'getExamConfig',
-  'saveExamLimits', 'saveExamScores', 'saveExamConfig', 'saveExamRandomize', 'saveCertConfig',
+  'saveExamLimits', 'saveExamScores', 'saveExamConfig', 'saveExamRandomize', 'saveExamQuestionCounts', 'saveCertConfig',
   'getDatabase', 'getAnswerLogByUser',
   'getAnswerLogByExamAndUser', 'getAnswerAnalysis', 'getReportData',
   'generateCertificateForRow', 'searchCertificates', 'getMyCertificates',
