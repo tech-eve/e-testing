@@ -90,10 +90,11 @@ function getSpreadsheet() {
 function getInitialData(username, role) {
   try {
     var cfg = _readConfig();
-    var limits = {}, scores = {}, randomize = {};
+    var limits = {}, scores = {}, randomize = {}, questionCounts = {};
     try { limits = JSON.parse(String(cfg.examLimits || "{}")); } catch(e) {}
     try { scores = JSON.parse(String(cfg.examScores || "{}")); } catch(e) {}
     try { randomize = JSON.parse(String(cfg.examRandomize || "{}")); } catch(e) {}
+    try { questionCounts = JSON.parse(String(cfg.examQuestionCounts || "{}")); } catch(e) {}
     var staff = _getStaffRecord(username);
     var actualRole = staff && String(staff.role || "employee").toLowerCase() === "admin" ? "admin" : "employee";
     var examConfig = {
@@ -102,7 +103,7 @@ function getInitialData(username, role) {
       certEnabled: cfg.certEnabled === true || String(cfg.certEnabled).toLowerCase() === "true",
       certSlideId: String(cfg.certSlideId || DEFAULT_SLIDE_ID).trim(),
       certFolderId: String(cfg.certFolderId || DEFAULT_FOLDER_ID).trim(),
-      examLimits: limits, examScores: scores, examRandomize: randomize,
+      examLimits: limits, examScores: scores, examRandomize: randomize, examQuestionCounts: questionCounts,
       maxViolations: parseInt(cfg.maxViolations) || 3,
       loginFormFields: _getLoginFormFields()
     };
@@ -143,9 +144,10 @@ function doPost(e) {
       getEmployees:getEmployees, addEmployee:addEmployee, updateEmployee:updateEmployee, deleteEmployee:deleteEmployee,
       getQuestions:getQuestions, getQuestionsByTopic:getQuestionsByTopic, getQuestionsForUser:getQuestionsForUser,
       getQuestionsForAdmin:getQuestionsForAdmin, getPassedExams:getPassedExams, startExamAttempt:startExamAttempt,
-      submitExamAttempt:submitExamAttempt, addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
+      submitExamAttempt:submitExamAttempt, getExamQuestionImage:getExamQuestionImage,
+      addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
       uploadQuestionImage:uploadQuestionImage,
-      getExamConfig:getExamConfig, saveExamRandomize:saveExamRandomize,
+      getExamConfig:getExamConfig, saveExamRandomize:saveExamRandomize, saveExamQuestionCounts:saveExamQuestionCounts,
       saveExamLimits:saveExamLimits, saveExamScores:saveExamScores, saveExamConfig:saveExamConfig, saveCertConfig:saveCertConfig,
       getDatabase:getDatabase,
       getAnswerLogByUser:getAnswerLogByUser, getAnswerLogByExamAndUser:getAnswerLogByExamAndUser,
@@ -648,6 +650,8 @@ function getExamConfig() {
     var scRaw = String(cfg["examScores"] || "{}");
     var scores = {};
     try { scores = JSON.parse(scRaw); } catch(e3) { scores = {}; }
+    var questionCounts = {};
+    try { questionCounts = JSON.parse(String(cfg["examQuestionCounts"] || "{}")); } catch(e4) { questionCounts = {}; }
     return {
       success:      true,
       passPercent:  parseFloat(cfg["passPercent"]) || 70,
@@ -658,11 +662,12 @@ function getExamConfig() {
       examLimits:    limits,
       examScores:    scores,
       examRandomize: (function(){try{return JSON.parse(String(cfg["examRandomize"]||"{}"));}catch(e){return {};}})(),
+      examQuestionCounts: questionCounts,
       maxViolations: parseInt(cfg["maxViolations"]) || 3,
       loginFormFields: _getLoginFormFields()
     };
   } catch(e) {
-    return { success: true, passPercent: 70, examOpen: true, certEnabled: false, certSlideId: "", certFolderId: "", examLimits: {}, examScores: {}, maxViolations: 3 };
+    return { success: true, passPercent: 70, examOpen: true, certEnabled: false, certSlideId: "", certFolderId: "", examLimits: {}, examScores: {}, examQuestionCounts: {}, maxViolations: 3 };
   }
 }
 
@@ -689,6 +694,22 @@ function saveExamRandomize(adminUsername, randomize) {
     Object.keys(randomize || {}).forEach(function(k){ if (randomize[k] === true) clean[k] = true; });
     _upsertConfig("examRandomize", JSON.stringify(clean));
     return {success:true};
+  } catch(e) { return {success:false,message:e.message}; }
+}
+
+function saveExamQuestionCounts(adminUsername, counts) {
+  if (!_isAdmin(adminUsername)) return {success:false,message:"ไม่มีสิทธิ์แก้ไขการตั้งค่า"};
+  if (!counts || typeof counts !== "object" || Array.isArray(counts)) return {success:false,message:"รูปแบบจำนวนข้อสอบไม่ถูกต้อง"};
+  var clean = {};
+  try {
+    Object.keys(counts).forEach(function(topic) {
+      var value = Number(counts[topic]);
+      if (!topic || !isFinite(value) || Math.floor(value) !== value || value < 0 || value > 10000)
+        throw new Error("จำนวนข้อสอบต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง 10000");
+      if (value > 0) clean[topic] = value;
+    });
+    _upsertConfig("examQuestionCounts", JSON.stringify(clean));
+    return {success:true,examQuestionCounts:clean};
   } catch(e) { return {success:false,message:e.message}; }
 }
 
@@ -795,6 +816,41 @@ function _readAttemptToken(token) {
       !claims.nonce || Number(claims.exp) < Date.now()) throw new Error("รหัสการสอบหมดอายุหรือไม่ถูกต้อง");
   return claims;
 }
+function _driveImageFileId(url) {
+  url = String(url || "").trim();
+  if (!/^https?:\/\/drive\.google\.com\//i.test(url)) return "";
+  var pathMatch = url.match(/\/file\/d\/([A-Za-z0-9_-]+)/i);
+  var queryMatch = url.match(/[?&]id=([A-Za-z0-9_-]+)/i);
+  return pathMatch ? pathMatch[1] : (queryMatch ? queryMatch[1] : "");
+}
+function getExamQuestionImage(attemptToken, questionId) {
+  try {
+    var claims = _readAttemptToken(attemptToken), qid = String(questionId || "").trim();
+    if (claims.ids.map(String).indexOf(qid) < 0) return {success:false,message:"ไม่พบข้อสอบใน attempt นี้"};
+    var sheet = getSpreadsheet().getSheetByName(SHEET_QUESTION);
+    if (!sheet) return {success:false,message:"ไม่พบชุดข้อสอบ"};
+    var rows = sheet.getDataRange().getValues(), imageUrl = "";
+    for (var i = 1; i < rows.length; i++) {
+      // ใช้กติกาเดียวกับ _readQuestionData(): ถ้า column B ว่าง ให้ใช้เลขแถวเป็น ID สำรอง
+      // เพื่อให้ข้อสอบ legacy ที่ไม่มี ID ยังโหลดภาพประกอบได้ตรงกับข้อที่กำลังทำ
+      var rowId = String(rows[i][1] || i).trim();
+      if (String(rows[i][0]).trim() === String(claims.title) && rowId === qid) {
+        imageUrl = String(rows[i][8] || "").trim();
+        break;
+      }
+    }
+    var fileId = _driveImageFileId(imageUrl);
+    if (!fileId) return {success:false,message:"ไม่พบไฟล์ภาพ Drive ของข้อนี้"};
+    var file = DriveApp.getFileById(fileId);
+    var blob = typeof file.getThumbnail === "function" ? file.getThumbnail() : null;
+    if (!blob) blob = file.getBlob();
+    var contentType = String(blob.getContentType() || "").toLowerCase();
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(contentType)) return {success:false,message:"ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ"};
+    var bytes = blob.getBytes();
+    if (!bytes || bytes.length > 3000000) return {success:false,message:"ภาพมีขนาดใหญ่เกินไปสำหรับแสดงผล"};
+    return {success:true,dataUrl:"data:" + contentType + ";base64," + Utilities.base64Encode(bytes)};
+  } catch(e) { return {success:false,message:e.message || String(e)}; }
+}
 function _constantTimeEqual(a, b) {
   a = String(a); b = String(b);
   if (a.length !== b.length) return false;
@@ -823,7 +879,10 @@ function startExamAttempt(username, examTitle) {
     var qs = (userQuestions.grouped[examTitle] || []).slice();
     if (!qs.length) return {success:false,message:"ไม่พบข้อสอบในหัวข้อนี้"};
     var randomize = {}; try { randomize = JSON.parse(String(cfg.examRandomize || "{}")); } catch(e) {}
+    var questionCounts = {}; try { questionCounts = JSON.parse(String(cfg.examQuestionCounts || "{}")); } catch(e) {}
+    var requestedCount = parseInt(questionCounts[examTitle], 10) || 0;
     if (randomize[examTitle] === true) _shuffleInPlace(qs);
+    if (requestedCount > 0 && requestedCount < qs.length) qs = qs.slice(0, requestedCount);
     var now = Date.now();
     var claims = {uid:staff.username,title:String(examTitle),ids:qs.map(function(q){return String(q.id);}),
       issued:now,exp:now + 6*60*60*1000,nonce:Utilities.getUuid().replace(/-/g, "")};
