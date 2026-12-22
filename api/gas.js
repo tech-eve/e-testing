@@ -46,8 +46,8 @@ module.exports = async function handler(req, res) {
       body: requestBody,
       redirect: 'manual'
     });
-    // Apps Script commonly redirects /exec to a googleusercontent URL. Follow
-    // it manually because automatic 302 handling can turn POST into GET.
+    // Apps Script redirects ContentService responses to a googleusercontent URL.
+    // Keep the initial RPC as POST, then fetch the redirected response with GET.
     for (let redirects = 0; redirects < 5 && upstream.status >= 300 && upstream.status < 400; redirects += 1) {
       const location = upstream.headers.get('location');
       if (!location) break;
@@ -56,9 +56,8 @@ module.exports = async function handler(req, res) {
       const headers = { 'Content-Type': 'application/json' };
       if (cookie) headers.Cookie = cookie;
       upstream = await fetch(new URL(location, gasUrl), {
-        method: 'POST',
+        method: 'GET',
         headers,
-        body: requestBody,
         redirect: 'manual'
       });
     }
