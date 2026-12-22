@@ -1395,6 +1395,14 @@ body.dark-mode .q-answer-card,body.dark-mode .q-media-mode{background:#151a18;}b
             </label>
           </div>
           <div class="exm-setting">
+            <div class="exm-setting-label">🚨 ป้องกันการทุจริต</div>
+            <div class="exm-setting-desc">เปิดไว้เพื่อบล็อกการสลับแท็บ คัดลอก และคลิกขวา</div>
+            <label style="display:flex;align-items:center;gap:9px;min-height:42px;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer;">
+              <input id="exm-anti-cheat" type="checkbox" style="width:19px;height:19px;accent-color:#991b1b;">
+              <span>เปิดใช้กับหัวข้อนี้</span>
+            </label>
+          </div>
+          <div class="exm-setting">
             <div class="exm-setting-label">📝 จำนวนข้อที่พนักงานได้รับ</div>
             <div class="exm-setting-desc" id="exm-question-count-desc">0 = ใช้ทุกข้อ</div>
             <div class="exm-stepper">
@@ -1512,7 +1520,7 @@ var BRANDS = ['Samsung','Vivo','Honor','AIS','Oppo','Realme','Xiaomi','Infinix',
 
 var S = {
   user:null, employees:[], questions:[], database:[], loginFormConfig:{branch:false,brand:false,custom:[]}, loginFormReady:false,
-  examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, examScores:{}, examRandomize:{}, examQuestionCounts:{}, maxViolations:3 },
+  examConfig:{ passPercent:70, examOpen:true, certEnabled:false, certSlideId:'', certFolderId:'', examLimits:{}, examScores:{}, examRandomize:{}, examQuestionCounts:{}, examAntiCheat:{}, maxViolations:3 },
   examAttempts: {},   // { examTitle: count } ของ user ปัจจุบัน
   editingEmp:null, editingQ:null, pendingQuestionImage:null, questionImageRequest:0,
   examAnswers:{}, examCurQ:0, videoWatched:{},
@@ -2002,6 +2010,7 @@ function loadAllData(cb){
           examScores:    r.examConfig.examScores   || {},
           examRandomize: r.examConfig.examRandomize || {},
           examQuestionCounts: r.examConfig.examQuestionCounts || {},
+          examAntiCheat: r.examConfig.examAntiCheat || {},
           maxViolations: r.examConfig.maxViolations || 3
         };
         S.loginFormConfig=normalizeLoginFormConfig(r.examConfig.loginFormFields||S.loginFormConfig);
@@ -2849,7 +2858,7 @@ function renderTopicModal(){
   var t=S.exmTopic; if(!t||!$('exm-modal-title')) return;
   if(S.topics.indexOf(t)===-1){closeTopicModal();return;}
   var s=examTopicStats(t),st=examTopicStatus(s.qCount);
-  var limits=S.examConfig.examLimits||{},scores=S.examConfig.examScores||{},questionCounts=S.examConfig.examQuestionCounts||{};
+  var limits=S.examConfig.examLimits||{},scores=S.examConfig.examScores||{},questionCounts=S.examConfig.examQuestionCounts||{},antiCheat=S.examConfig.examAntiCheat||{};
   $('exm-modal-title').textContent=t;
   $('exm-modal-icon').textContent=st.cls==='empty'?'📂':'📘';
   $('exm-modal-sub').innerHTML='<span class="exm-status '+st.cls+'" style="margin-right:6px;">'+st.text+'</span>'+s.qCount+' คำถาม · '+s.mediaCount+' ข้อมีสื่อ';
@@ -2862,6 +2871,8 @@ function renderTopicModal(){
   $('exm-score').value=parseFloat(scores[t])||0;
   $('exm-question-count').value=parseInt(questionCounts[t],10)||0;
   $('exm-randomize').checked=(S.examConfig.examRandomize||{})[t]===true;
+  // Missing legacy values mean enabled, preserving the previous global behavior.
+  $('exm-anti-cheat').checked=antiCheat[t] !== false;
   updateExmScoreDesc();
   $('exm-pass-pill').textContent='🎯 '+(parseInt(S.examConfig.passPercent)||70)+'%';
   renderTopicQuestions();
@@ -2901,27 +2912,33 @@ function saveTopicSettings(){
   });
   limits[t]=lim; scores[t]=spq; questionCounts[t]=questionCount;
   var randomize=Object.assign({},S.examConfig.examRandomize||{});
-  if($("exm-randomize").checked) randomize[t]=true; else delete randomize[t];
+  if($('exm-randomize').checked) randomize[t]=true; else delete randomize[t];
+  var antiCheat=Object.assign({},S.examConfig.examAntiCheat||{});
+  if($('exm-anti-cheat').checked) antiCheat[t]=true; else antiCheat[t]=false;
   showGlobalLoading('กรุณารอสักครู่','กำลังบันทึกการตั้งค่าชุดข้อสอบ...');
-  google.script.run.withSuccessHandler(function(r){
-    if(!r||!r.success){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',r?r.message:'','error');return;}
+  function fail(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e&&e.message||'บันทึกการตั้งค่าไม่สำเร็จ','error');}
+  function check(r){return r&&r.success;}
+  google.script.run.withSuccessHandler(function(r1){
+    if(!check(r1)){fail(r1);return;}
     google.script.run.withSuccessHandler(function(r2){
-      if(!r2||!r2.success){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',r2?r2.message:'','error');return;}
+      if(!check(r2)){fail(r2);return;}
       google.script.run.withSuccessHandler(function(r3){
-        if(!r3||!r3.success){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',r3?r3.message:'','error');return;}
+        if(!check(r3)){fail(r3);return;}
         google.script.run.withSuccessHandler(function(r4){
-          hideGlobalLoading();
-          if(r4&&r4.success){
-            S.examConfig.examLimits=limits; S.examConfig.examScores=scores; S.examConfig.examRandomize=randomize; S.examConfig.examQuestionCounts=questionCounts;
-            showToast('บันทึกข้อมูลเรียบร้อย','บันทึกการตั้งค่าชุด “'+t+'” สำเร็จ','success');
-            renderExamCards(); renderTopicModal();
-          } else showToast('เกิดข้อผิดพลาด',r4?r4.message:'','error');
-        }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamQuestionCounts(S.user.username,questionCounts);
-      }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamRandomize(S.user.username,randomize);
-    }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamScores(scores);
-  }).withFailureHandler(function(e){hideGlobalLoading();showToast('เกิดข้อผิดพลาด',e.message,'error');}).saveExamLimits(limits);
+          if(!check(r4)){fail(r4);return;}
+          google.script.run.withSuccessHandler(function(r5){
+            hideGlobalLoading();
+            if(check(r5)){
+              S.examConfig.examLimits=limits; S.examConfig.examScores=scores; S.examConfig.examRandomize=randomize; S.examConfig.examQuestionCounts=questionCounts; S.examConfig.examAntiCheat=antiCheat;
+              showToast('บันทึกข้อมูลเรียบร้อย','บันทึกการตั้งค่าชุด “'+t+'” สำเร็จ','success');
+              renderExamCards(); renderTopicModal();
+            } else showToast('เกิดข้อผิดพลาด',r5&&r5.message||'','error');
+          }).withFailureHandler(fail).saveExamQuestionCounts(S.user.username,questionCounts);
+        }).withFailureHandler(fail).saveExamAntiCheat(S.user.username,antiCheat);
+      }).withFailureHandler(fail).saveExamRandomize(S.user.username,randomize);
+    }).withFailureHandler(fail).saveExamScores(scores);
+  }).withFailureHandler(fail).saveExamLimits(limits);
 }
-
 function updateToggleUI(){var o=S.examConfig.examOpen,t=$('exam-toggle'),l=$('toggle-label'),b=$('toggle-status-box');if(!t)return;t.className='toggle '+(o?'on':'off');l.textContent=o?'🟢 เปิดรับการสอบ':'🔴 ปิดการสอบ';l.style.color=o?'#059669':'var(--muted)';b.className='alert '+(o?'alert-success':'alert-danger');b.textContent=o?'พนักงานสามารถเข้าสอบได้':'พนักงานไม่สามารถเข้าสอบได้';}
 function toggleExam(){S.examConfig.examOpen=!S.examConfig.examOpen;updateToggleUI();google.script.run.withSuccessHandler(function(){}).saveExamConfig(S.examConfig);}
 function toggleCert(){S.examConfig.certEnabled=!S.examConfig.certEnabled;var ce=$('cert-toggle'),cl=$('cert-toggle-label');ce.className='toggle '+(S.examConfig.certEnabled?'on':'off');cl.textContent=S.examConfig.certEnabled?'🟢 เปิดใช้งาน':'🔴 ปิดระบบ';cl.style.color=S.examConfig.certEnabled?'#059669':'var(--muted)';}
@@ -4328,23 +4345,24 @@ function saveCertEdit(){
 // ============================================================
 // EXAM SECURITY GUARDS
 // ============================================================
+function antiCheatEnabled(){return !!S.examInProgress && (!S.selectedTopic || !S.examConfig || !S.examConfig.examAntiCheat || S.examConfig.examAntiCheat[S.selectedTopic] !== false);}
 (function(){
   function hasVideoInPage(){return !!document.querySelector('[id^="yt-player-"]');}
   function isYouTubeFocused(){try{var el=document.activeElement;if(!el)return false;if(el.tagName==='IFRAME'){if(el.id&&el.id.indexOf('yt-player')>-1)return true;if(el.src&&el.src.indexOf('youtube')>-1)return true;}return false;}catch(e){return false;}}
-  window.addEventListener('blur',function(){if(!S.examInProgress)return;if(hasVideoInPage())return;setTimeout(function(){if(!S.examInProgress)return;if(hasVideoInPage())return;if(isYouTubeFocused())return;triggerViolation('คลิกออกนอกหน้าสอบหรือเปลี่ยนแอปพลิเคชัน','Window Blur');},300);});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden||!S.examInProgress)return;if(hasVideoInPage())return;triggerViolation('เปลี่ยนแท็บหรือออกจากหน้าสอบ','Tab Switch');});
-  document.addEventListener('copy',function(e){if(S.examInProgress){e.preventDefault();triggerViolation('พยายามคัดลอกข้อความ (Copy)','Copy');}});
-  document.addEventListener('cut',function(e){if(S.examInProgress){e.preventDefault();triggerViolation('พยายามตัดข้อความ (Cut)','Cut');}});
-  document.addEventListener('contextmenu',function(e){if(S.examInProgress){e.preventDefault();triggerViolation('คลิกขวา (Right-Click) ระหว่างการสอบ','Right-Click');}});
-  document.addEventListener('keydown',function(e){if(!S.examInProgress)return;if(e.key==='PrintScreen'){e.preventDefault();triggerViolation('ถ่ายภาพหน้าจอ (Print Screen)','Screenshot');_flashHide();return;}if(e.shiftKey&&e.metaKey&&(e.key==='s'||e.key==='S')){e.preventDefault();triggerViolation('ถ่ายภาพหน้าจอ (Snipping Tool)','Screenshot');_flashHide();return;}if(e.metaKey&&e.shiftKey&&['3','4','5','6'].indexOf(e.key)>-1){e.preventDefault();triggerViolation('ถ่ายภาพหน้าจอ (Mac Screenshot)','Screenshot');_flashHide();return;}var devKeys=(e.key==='F12')||(e.ctrlKey&&e.shiftKey&&['i','I','j','J','c','C','u','U'].indexOf(e.key)>-1)||(e.ctrlKey&&(e.key==='u'||e.key==='U'));if(devKeys){e.preventDefault();triggerViolation('พยายามเปิด Developer Tools','Dev Tools');return;}if((e.ctrlKey||e.metaKey)&&(e.key==='a'||e.key==='A'))e.preventDefault();});
-  document.addEventListener('dragstart',function(e){if(S.examInProgress)e.preventDefault();});
+  window.addEventListener('blur',function(){if(!antiCheatEnabled())return;if(hasVideoInPage())return;setTimeout(function(){if(!S.examInProgress)return;if(hasVideoInPage())return;if(isYouTubeFocused())return;triggerViolation('คลิกออกนอกหน้าสอบหรือเปลี่ยนแอปพลิเคชัน','Window Blur');},300);});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden||!antiCheatEnabled())return;if(hasVideoInPage())return;triggerViolation('เปลี่ยนแท็บหรือออกจากหน้าสอบ','Tab Switch');});
+  document.addEventListener('copy',function(e){if(antiCheatEnabled()){e.preventDefault();triggerViolation('พยายามคัดลอกข้อความ (Copy)','Copy');}});
+  document.addEventListener('cut',function(e){if(antiCheatEnabled()){e.preventDefault();triggerViolation('พยายามตัดข้อความ (Cut)','Cut');}});
+  document.addEventListener('contextmenu',function(e){if(antiCheatEnabled()){e.preventDefault();triggerViolation('คลิกขวา (Right-Click) ระหว่างการสอบ','Right-Click');}});
+  document.addEventListener('keydown',function(e){if(!antiCheatEnabled())return;if(e.key==='PrintScreen'){e.preventDefault();triggerViolation('ถ่ายภาพหน้าจอ (Print Screen)','Screenshot');_flashHide();return;}if(e.shiftKey&&e.metaKey&&(e.key==='s'||e.key==='S')){e.preventDefault();triggerViolation('ถ่ายภาพหน้าจอ (Snipping Tool)','Screenshot');_flashHide();return;}if(e.metaKey&&e.shiftKey&&['3','4','5','6'].indexOf(e.key)>-1){e.preventDefault();triggerViolation('ถ่ายภาพหน้าจอ (Mac Screenshot)','Screenshot');_flashHide();return;}var devKeys=(e.key==='F12')||(e.ctrlKey&&e.shiftKey&&['i','I','j','J','c','C','u','U'].indexOf(e.key)>-1)||(e.ctrlKey&&(e.key==='u'||e.key==='U'));if(devKeys){e.preventDefault();triggerViolation('พยายามเปิด Developer Tools','Dev Tools');return;}if((e.ctrlKey||e.metaKey)&&(e.key==='a'||e.key==='A'))e.preventDefault();});
+  document.addEventListener('dragstart',function(e){if(antiCheatEnabled())e.preventDefault();});
   function _flashHide(){var m=document.getElementById('main');if(m){m.style.filter='blur(20px)';setTimeout(function(){m.style.filter='';},2000);}}
 })();
 
 var MAX_VIOLATIONS = 3; // default, override by S.examConfig.maxViolations at runtime
 
 function triggerViolation(reason, type) {
-  if(!S.examInProgress) return;
+  if(!antiCheatEnabled()) return;
   stopAllPolls();
   S.violations = (S.violations || 0) + 1;
   S.examInProgress = false;

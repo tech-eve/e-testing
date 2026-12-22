@@ -90,11 +90,12 @@ function getSpreadsheet() {
 function getInitialData(username, role) {
   try {
     var cfg = _readConfig();
-    var limits = {}, scores = {}, randomize = {}, questionCounts = {};
+    var limits = {}, scores = {}, randomize = {}, questionCounts = {}, antiCheat = {};
     try { limits = JSON.parse(String(cfg.examLimits || "{}")); } catch(e) {}
     try { scores = JSON.parse(String(cfg.examScores || "{}")); } catch(e) {}
     try { randomize = JSON.parse(String(cfg.examRandomize || "{}")); } catch(e) {}
     try { questionCounts = JSON.parse(String(cfg.examQuestionCounts || "{}")); } catch(e) {}
+    try { antiCheat = JSON.parse(String(cfg.examAntiCheat || "{}")); } catch(e) {}
     var staff = _getStaffRecord(username);
     var actualRole = staff && String(staff.role || "employee").toLowerCase() === "admin" ? "admin" : "employee";
     var examConfig = {
@@ -103,7 +104,7 @@ function getInitialData(username, role) {
       certEnabled: cfg.certEnabled === true || String(cfg.certEnabled).toLowerCase() === "true",
       certSlideId: String(cfg.certSlideId || DEFAULT_SLIDE_ID).trim(),
       certFolderId: String(cfg.certFolderId || DEFAULT_FOLDER_ID).trim(),
-      examLimits: limits, examScores: scores, examRandomize: randomize, examQuestionCounts: questionCounts,
+      examLimits: limits, examScores: scores, examRandomize: randomize, examQuestionCounts: questionCounts, examAntiCheat: antiCheat,
       maxViolations: parseInt(cfg.maxViolations) || 3,
       loginFormFields: _getLoginFormFields()
     };
@@ -147,7 +148,7 @@ function doPost(e) {
       submitExamAttempt:submitExamAttempt, getExamQuestionImage:getExamQuestionImage,
       addQuestion:addQuestion, updateQuestion:updateQuestion, deleteQuestion:deleteQuestion,
       uploadQuestionImage:uploadQuestionImage,
-      getExamConfig:getExamConfig, saveExamRandomize:saveExamRandomize, saveExamQuestionCounts:saveExamQuestionCounts,
+      getExamConfig:getExamConfig, saveExamAntiCheat:saveExamAntiCheat, saveExamRandomize:saveExamRandomize, saveExamQuestionCounts:saveExamQuestionCounts,
       saveExamLimits:saveExamLimits, saveExamScores:saveExamScores, saveExamConfig:saveExamConfig, saveCertConfig:saveCertConfig,
       getDatabase:getDatabase,
       getAnswerLogByUser:getAnswerLogByUser, getAnswerLogByExamAndUser:getAnswerLogByExamAndUser,
@@ -652,6 +653,8 @@ function getExamConfig() {
     try { scores = JSON.parse(scRaw); } catch(e3) { scores = {}; }
     var questionCounts = {};
     try { questionCounts = JSON.parse(String(cfg["examQuestionCounts"] || "{}")); } catch(e4) { questionCounts = {}; }
+    var antiCheat = {};
+    try { antiCheat = JSON.parse(String(cfg["examAntiCheat"] || "{}")); } catch(e5) { antiCheat = {}; }
     return {
       success:      true,
       passPercent:  parseFloat(cfg["passPercent"]) || 70,
@@ -663,6 +666,7 @@ function getExamConfig() {
       examScores:    scores,
       examRandomize: (function(){try{return JSON.parse(String(cfg["examRandomize"]||"{}"));}catch(e){return {};}})(),
       examQuestionCounts: questionCounts,
+      examAntiCheat: antiCheat,
       maxViolations: parseInt(cfg["maxViolations"]) || 3,
       loginFormFields: _getLoginFormFields()
     };
@@ -694,6 +698,19 @@ function saveExamRandomize(adminUsername, randomize) {
     Object.keys(randomize || {}).forEach(function(k){ if (randomize[k] === true) clean[k] = true; });
     _upsertConfig("examRandomize", JSON.stringify(clean));
     return {success:true};
+  } catch(e) { return {success:false,message:e.message}; }
+}
+
+function saveExamAntiCheat(adminUsername, settings) {
+  if (!_isAdmin(adminUsername)) return {success:false,message:"ไม่มีสิทธิ์แก้ไขการตั้งค่า"};
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return {success:false,message:"รูปแบบการตั้งค่าป้องกันการทุจริตไม่ถูกต้อง"};
+  try {
+    var clean = {};
+    Object.keys(settings).forEach(function(topic) {
+      if (topic && (settings[topic] === true || settings[topic] === false)) clean[topic] = settings[topic];
+    });
+    _upsertConfig("examAntiCheat", JSON.stringify(clean));
+    return {success:true,examAntiCheat:clean};
   } catch(e) { return {success:false,message:e.message}; }
 }
 
