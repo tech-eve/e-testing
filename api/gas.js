@@ -38,12 +38,25 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const upstream = await fetch(gasUrl, {
+    const requestBody = JSON.stringify({ token, method: payload.method, args: payload.args || [] });
+    let upstream = await fetch(gasUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, method: payload.method, args: payload.args || [] }),
-      redirect: 'follow'
+      body: requestBody,
+      redirect: 'manual'
     });
+    // Apps Script commonly redirects /exec to a googleusercontent URL. Follow
+    // it manually because automatic 302 handling can turn POST into GET.
+    for (let redirects = 0; redirects < 5 && upstream.status >= 300 && upstream.status < 400; redirects += 1) {
+      const location = upstream.headers.get('location');
+      if (!location) break;
+      upstream = await fetch(new URL(location, gasUrl), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: requestBody,
+        redirect: 'manual'
+      });
+    }
     const text = await upstream.text();
     let data;
     try { data = JSON.parse(text); }
